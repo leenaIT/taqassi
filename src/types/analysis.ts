@@ -1,0 +1,55 @@
+// العقد المشترك — ما يتعدل إلا باتفاق بين العضوتين
+
+export type Severity = 'low' | 'medium' | 'high';
+
+export type EvidenceKind = 'image' | 'log' | 'python' | 'other';
+
+export interface Finding {
+  id: string;
+  ruleId: string; // LOG-001 … CODE-003
+  evidenceId: string; // يربط الـFinding بالملف الصحيح
+  title: string;
+  severity: Severity;
+  interpretation: string;
+  evidence: {
+    lineNumbers?: number[];
+    snippet?: string;
+    sourceIp?: string;
+    count?: number;
+    timeframe?: string;
+  };
+  recommendation: string;
+}
+
+export interface Evidence {
+  id: string;
+  file: File;
+  filename: string;
+  size: number;
+  extension: string;
+  kind: EvidenceKind;
+  sha256: string;
+  expectedHash?: string;
+  hashVerification?: 'match' | 'mismatch';
+  detectedType: string | null; // من Magic Bytes
+  extensionMatch: boolean | null;
+  metadata?: Record<string, unknown>;
+  analyzedAt: string; // ISO
+  error?: string; // ملف تالف أو غير مدعوم
+}
+
+export interface CaseResult {
+  caseReference: string;
+  analystName?: string;
+  analystNotes?: string;
+  evidence: Evidence[];
+  findings: Finding[];
+  limitations: string[];
+}
+
+export interface AnalyzeCaseInput {
+  caseReference: string;
+  analystName?: string;
+  files: File[];
+  expectedHashes?: Record<string, string>; // filename → SHA-256
+}
