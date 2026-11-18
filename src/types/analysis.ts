@@ -36,6 +36,8 @@ export interface Evidence {
   metadata?: Record<string, unknown>;
   analyzedAt: string; // ISO
   error?: string; // ملف تالف أو غير مدعوم
+  metadataStatus?: string;
+  analysisStatus?: string;
 }
 
 export interface CaseResult {
@@ -45,11 +47,13 @@ export interface CaseResult {
   evidence: Evidence[];
   findings: Finding[];
   limitations: string[];
+  isDemo?: boolean;
 }
 
 export interface AnalyzeCaseInput {
   caseReference: string;
   analystName?: string;
   files: File[];
-  expectedHashes?: Record<string, string>; // filename → SHA-256
+  expectedHashes?: Record<string, string>; // evidence id → SHA-256
+  isDemo?: boolean;
 }
