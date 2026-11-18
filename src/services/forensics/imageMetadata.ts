@@ -76,10 +76,23 @@ function parseTiff(view: DataView, tiffOffset: number): Record<string, unknown> 
       if (value) result[key] = value;
     }
   }
-  function decimalCoordinate(values: number[] | null, reference: string | null) {
+  function decimalCoordinate(
+    values: number[] | null,
+    reference: string | null,
+    maxDegrees: number,
+    positiveReference: string,
+    negativeReference: string,
+  ) {
     if (!values || values.length < 3) return null;
-    const decimal = values[0] + values[1] / 60 + values[2] / 3600;
-    return (reference === 'S' || reference === 'W' ? -decimal : decimal).toFixed(6);
+    const [degrees, minutes, seconds] = values;
+    if (
+      !Number.isFinite(degrees) || !Number.isFinite(minutes) || !Number.isFinite(seconds)
+      || degrees < 0 || degrees > maxDegrees || minutes < 0 || minutes >= 60 || seconds < 0 || seconds >= 60
+      || (reference !== positiveReference && reference !== negativeReference)
+      || (degrees === maxDegrees && (minutes !== 0 || seconds !== 0))
+    ) return null;
+    const decimal = degrees + minutes / 60 + seconds / 3600;
+    return (reference === negativeReference ? -decimal : decimal).toFixed(6);
   }
 
   const primaryEntries = entriesAt(ifdOffset);
@@ -110,10 +123,16 @@ function parseTiff(view: DataView, tiffOffset: number): Record<string, unknown> 
     const latitude = decimalCoordinate(
       numericValues(findEntry(gpsEntries, 0x0002)),
       textValue(findEntry(gpsEntries, 0x0001)),
+      90,
+      'N',
+      'S',
     );
     const longitude = decimalCoordinate(
       numericValues(findEntry(gpsEntries, 0x0004)),
       textValue(findEntry(gpsEntries, 0x0003)),
+      180,
+      'E',
+      'W',
     );
     if (latitude) result.gpsLatitude = latitude;
     if (longitude) result.gpsLongitude = longitude;

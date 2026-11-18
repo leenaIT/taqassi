@@ -31,35 +31,104 @@ const RULES = [
   },
 ];
 
-function stripInlineComment(line: string): string {
-  let quote = '';
-  let escaped = false;
-  for (let index = 0; index < line.length; index += 1) {
+interface PythonLexState {
+  tripleQuote: "'" | '"' | null;
+}
+
+interface SanitizedLine {
+  code: string;
+  strings: string[];
+}
+
+function sanitizePythonLine(line: string, state: PythonLexState): SanitizedLine {
+  let code = '';
+  const strings: string[] = [];
+  let index = 0;
+  const addString = (value: string) => {
+    const id = strings.push(value) - 1;
+    code += ` __STRING_${id}__ `;
+  };
+
+  while (index < line.length) {
+    if (state.tripleQuote) {
+      const delimiter = state.tripleQuote.repeat(3);
+      const close = line.indexOf(delimiter, index);
+      if (close === -1) return { code, strings };
+      index = close + 3;
+      state.tripleQuote = null;
+      continue;
+    }
+
     const character = line[index];
-    if (escaped) {
-      escaped = false;
+    if (character === '#') break;
+    if (character !== "'" && character !== '"') {
+      code += character;
+      index += 1;
       continue;
     }
-    if (character === '\\' && quote) {
-      escaped = true;
+
+    const quote = character;
+    const isTriple = line.slice(index, index + 3) === quote.repeat(3);
+    const contentStart = index + (isTriple ? 3 : 1);
+    const delimiter = isTriple ? quote.repeat(3) : quote;
+    let cursor = contentStart;
+    let escaped = false;
+    while (cursor < line.length) {
+      if (!escaped && line.slice(cursor, cursor + delimiter.length) === delimiter) break;
+      if (line[cursor] === '\\' && !escaped) escaped = true;
+      else escaped = false;
+      cursor += 1;
+    }
+
+    if (cursor === line.length) {
+      if (isTriple) {
+        state.tripleQuote = quote;
+        index = line.length;
+        continue;
+      }
+      addString(line.slice(contentStart));
+      index = line.length;
       continue;
     }
-    if ((character === '"' || character === "'") && (!quote || character === quote)) {
-      quote = quote ? '' : character;
-      continue;
-    }
-    if (character === '#' && !quote) return line.slice(0, index);
+
+    addString(line.slice(contentStart, cursor));
+    index = cursor + delimiter.length;
   }
-  return line;
+  return { code, strings };
+}
+
+function isCredentialName(name: string): boolean {
+  const parts = name.toLowerCase().split(/[_-]+/);
+  return parts.some((part) =>
+    ['password', 'passwd', 'pwd', 'secret', 'token', 'credential', 'credentials'].includes(part),
+  ) || /(?:^|_)(?:api|access|private)_?key(?:_|$)/i.test(name);
 }
 
 export function scanPython(text: string, evidenceId: string): Finding[] {
   const findings: Finding[] = [];
+  const state: PythonLexState = { tripleQuote: null };
   text.split(/\r?\n/).forEach((line, index) => {
-    const code = stripInlineComment(line).replace(/(['"]{3})[\s\S]*?\1/g, '');
-    const codeWithoutStrings = code.replace(/("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g, '""');
+    const { code, strings } = sanitizePythonLine(line, state);
+    const credentialAssignments = /\b([A-Za-z_]\w*)(?:\s*:\s*[^=]+)?\s*=\s*__STRING_(\d+)__/g;
+    for (const match of code.matchAll(credentialAssignments)) {
+      const value = strings[Number(match[2])];
+      if (isCredentialName(match[1]) && value?.length >= 4) {
+        findings.push({
+          id: `${evidenceId}-CODE-001-${index + 1}`,
+          evidenceId,
+          ruleId: 'CODE-001',
+          title: RULES[0].title,
+          severity: RULES[0].severity,
+          interpretation: RULES[0].interpretation,
+          evidence: { lineNumbers: [index + 1], snippet: line.trim().slice(0, 240) },
+          recommendation: RULES[0].recommendation,
+        });
+      }
+    }
+
     for (const rule of RULES) {
-      const matchSource = rule.id === 'CODE-001' ? code : codeWithoutStrings;
+      if (rule.id === 'CODE-001') continue;
+      const matchSource = code;
       if (!rule.pattern.test(matchSource)) continue;
       findings.push({
         id: `${evidenceId}-${rule.id}-${index + 1}`,

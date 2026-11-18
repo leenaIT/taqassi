@@ -83,7 +83,7 @@ export function analyzeLog(text: string, evidenceId: string): Finding[] {
 
   const byIp = new Map<string, typeof parsed.entries>();
   parsed.entries.forEach((entry) => {
-    if ([401, 403, 404, 500, 502, 503].includes(entry.status)) {
+    if ([401, 403, 404].includes(entry.status) || (entry.status >= 500 && entry.status <= 599)) {
       const group = byIp.get(entry.ip) ?? [];
       group.push(entry);
       byIp.set(entry.ip, group);
