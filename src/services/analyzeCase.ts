@@ -1,4 +1,4 @@
-import type { AnalyzeCaseInput, CaseResult, Evidence, Finding } from '../types/analysis';
+import type { AnalyzeCaseInput, CaseResult, Evidence, Finding, HashSnapshot } from '../types/analysis';
 import { analyzeLog } from './analysis/logRules';
 import { scanPython } from './analysis/codeRules';
 import { detectFileSignature } from './forensics/fileSignature';
@@ -6,8 +6,15 @@ import { sha256, verifyHash } from './forensics/hashing';
 import { extractImageMetadata } from './forensics/imageMetadata';
 import { parseApacheLog } from './analysis/logParser';
 
+async function captureHash(file: File): Promise<HashSnapshot | undefined> {
+  try {
+    return { sha256: await sha256(file), calculatedAt: new Date().toISOString() };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> {
-  const evidence: Evidence[] = [];
   const findings: Finding[] = [];
   const limitations = [
     'تُجرى جميع المعالجة داخل المتصفح؛ لا تُرفع الملفات أو نتائجها إلى خادم.',
@@ -16,31 +23,38 @@ export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> 
     'تحليل السجلات يدعم Apache Common/Combined فقط؛ لا تُفسر الأسطر غير المطابقة.',
     'استخراج EXIF محدود إلى وسوم الكاميرا والتاريخ والأبعاد وحقول GPS الشائعة في JPEG وPNG وWebP وTIFF؛ لا يشمل GIF. غياب البيانات لا يعني عدم وجود بيانات مخفية.',
     'توقيعات الملفات المفحوصة محدودة إلى JPEG وPNG وGIF وWebP وTIFF وPDF وZIP وملفات Windows التنفيذية.',
+    'تطابق بصمتَي SHA-256 يثبت تطابق البايتات المقروءة قبل الفحص وبعده، ولا يثبت أصالة الملف أو سلامته قبل استلامه.',
   ];
 
-  for (const [index, file] of input.files.entries()) {
+  const evidence = input.files.map((file, index): Evidence => {
     const id = `ev-${index + 1}`;
     const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
     const kind = extension === 'py' ? 'python' : ['log', 'txt'].includes(extension) ? 'log' : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'tif', 'tiff'].includes(extension) ? 'image' : 'other';
-    const item: Evidence = {
+    return {
       id,
       file,
       filename: file.name,
       size: file.size,
       extension,
       kind,
-      sha256: '',
+      integrityStatus: 'unverified',
+      expectedHash: input.expectedHashes?.[id],
       detectedType: null,
       extensionMatch: null,
       analyzedAt: new Date().toISOString(),
     };
+  });
+
+  await input.onStage?.('pre-hash');
+  for (const item of evidence) {
+    item.preAnalysisHash = await captureHash(item.file);
+  }
+
+  await input.onStage?.('analysis');
+  for (const item of evidence) {
+    const { id, file, kind, extension } = item;
+    item.analyzedAt = new Date().toISOString();
     try {
-      item.sha256 = await sha256(file);
-      const expected = input.expectedHashes?.[id];
-      if (expected) {
-        item.expectedHash = expected;
-        item.hashVerification = verifyHash(item.sha256, expected);
-      }
       const signature = await detectFileSignature(file, extension);
       item.detectedType = signature.detectedType;
       item.extensionMatch = signature.extensionMatch;
@@ -57,7 +71,9 @@ export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> 
         }
       }
       if (kind === 'log' || kind === 'python') {
-        if (file.size > 10 * 1024 * 1024) {
+        if (signature.detectedType) {
+          item.analysisStatus = 'لم يُحلّل المحتوى كنص؛ توقيع الملف يشير إلى صيغة غير نصية.';
+        } else if (file.size > 10 * 1024 * 1024) {
           item.error = 'تجاوز الملف حد 10 MB المخصص لقراءة النص؛ تم حساب البصمة فقط.';
         } else {
           const text = await file.text();
@@ -81,7 +97,23 @@ export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> 
     } catch (error) {
       item.error = error instanceof Error ? `تعذر فحص هذا الملف: ${error.message}` : 'تعذر قراءة الملف أو فحصه.';
     }
-    evidence.push(item);
+  }
+
+  await input.onStage?.('post-hash');
+  for (const item of evidence) {
+    item.postAnalysisHash = await captureHash(item.file);
+  }
+
+  await input.onStage?.('verification');
+  for (const item of evidence) {
+    const before = item.preAnalysisHash?.sha256;
+    const after = item.postAnalysisHash?.sha256;
+    if (before && after) {
+      item.integrityStatus = before === after ? 'verified' : 'mismatch';
+    }
+    if (item.expectedHash) {
+      item.hashVerification = before ? verifyHash(before, item.expectedHash) : 'unverified';
+    }
   }
 
   return {

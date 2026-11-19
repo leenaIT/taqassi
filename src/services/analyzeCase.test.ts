@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { analyzeCase } from './analyzeCase';
 import { createDemoFiles } from './demo';
 import { analyzeLog } from './analysis/logRules';
@@ -9,7 +9,9 @@ describe('case analysis integration', () => {
   it('hashes empty files and records empty text as having no parsed log lines', async () => {
     const result = await analyzeCase({ caseReference: 'EMPTY', files: [new File([], 'empty.log')] });
     expect(result.evidence[0]).toMatchObject({
-      sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      preAnalysisHash: { sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
+      postAnalysisHash: { sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
+      integrityStatus: 'verified',
       kind: 'log',
       analysisStatus: expect.stringContaining('لم يُعثر على أسطر Apache صالحة'),
     });
@@ -28,7 +30,7 @@ describe('case analysis integration', () => {
       ['CODE-001', 'ev-2'],
       ['CODE-002', 'ev-2'],
     ]);
-    expect(result.evidence[1].sha256).toBe(await sha256(python));
+    expect(result.evidence[1].preAnalysisHash?.sha256).toBe(await sha256(python));
   });
 
   it('reports a content/extension mismatch and keeps unknown formats as documentation-only', async () => {
@@ -55,7 +57,7 @@ describe('case analysis integration', () => {
     expect(result.evidence[0]).toMatchObject({
       detectedType: 'Windows executable',
       extensionMatch: false,
-      analysisStatus: expect.stringContaining('لم يُعثر على أسطر Apache صالحة'),
+      analysisStatus: expect.stringContaining('لم يُحلّل المحتوى كنص'),
     });
     expect(result.findings).toEqual([]);
   });
@@ -75,7 +77,7 @@ describe('case analysis integration', () => {
       files: [file],
       expectedHashes: { 'ev-1': '0'.repeat(64) },
     });
-    expect(mismatch.evidence[0].hashVerification).toBe('mismatch');
+    expect(mismatch.evidence[0]).toMatchObject({ hashVerification: 'mismatch', integrityStatus: 'verified' });
   });
 
   it('runs the bundled demo files through the same analyzers used for uploaded files', async () => {
@@ -95,7 +97,10 @@ describe('case analysis integration', () => {
       ...analyzeLog(await files[0].text(), 'ev-1'),
       ...scanPython(await files[1].text(), 'ev-2'),
     ]);
-    expect(demo.evidence.map((item) => item.sha256)).toEqual(await Promise.all(files.map(sha256)));
+    const expected = await Promise.all(files.map(sha256));
+    expect(demo.evidence.map((item) => item.preAnalysisHash?.sha256)).toEqual(expected);
+    expect(demo.evidence.map((item) => item.postAnalysisHash?.sha256)).toEqual(expected);
+    expect(demo.evidence.every((item) => item.integrityStatus === 'verified')).toBe(true);
   });
 
   it('does not read oversized text files into an analysis engine', async () => {
@@ -103,6 +108,72 @@ describe('case analysis integration', () => {
     const result = await analyzeCase({ caseReference: 'LARGE', files: [tooLarge] });
     expect(result.evidence[0].error).toContain('تجاوز الملف حد 10 MB');
     expect(result.findings).toEqual([]);
-    expect(result.evidence[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.evidence[0].preAnalysisHash?.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.evidence[0].integrityStatus).toBe('verified');
+  });
+
+  it('emits real case stages in order and hashes each original file twice', async () => {
+    const files = [new File(['print(1)'], 'a.py'), new File(['print(2)'], 'b.py')];
+    const expected = await Promise.all(files.map(sha256));
+    const events: string[] = [];
+    for (const file of files) {
+      const readBytes = file.arrayBuffer.bind(file);
+      vi.spyOn(file, 'arrayBuffer').mockImplementation(() => {
+        events.push(`hash:${file.name}`);
+        return readBytes();
+      });
+      vi.spyOn(file, 'text').mockImplementation(async () => {
+        events.push(`analyze:${file.name}`);
+        return 'print(0)';
+      });
+    }
+    const result = await analyzeCase({ caseReference: 'STAGES', files, onStage: (stage) => { events.push(stage); } });
+    expect(events).toEqual([
+      'pre-hash', 'hash:a.py', 'hash:b.py', 'analysis', 'analyze:a.py', 'analyze:b.py',
+      'post-hash', 'hash:a.py', 'hash:b.py', 'verification',
+    ]);
+    result.evidence.forEach((item, index) => {
+      expect(item.file).toBe(files[index]);
+      expect(item.preAnalysisHash?.sha256).toBe(expected[index]);
+      expect(item.postAnalysisHash?.sha256).toBe(expected[index]);
+      expect(Date.parse(item.preAnalysisHash!.calculatedAt)).toBeLessThanOrEqual(Date.parse(item.analyzedAt));
+      expect(Date.parse(item.postAnalysisHash!.calculatedAt)).toBeGreaterThanOrEqual(Date.parse(item.analyzedAt));
+    });
+  });
+
+  it('attempts the second hash and preserves the failure when analysis cannot read text', async () => {
+    const file = new File(['print(1)'], 'read-error.py');
+    vi.spyOn(file, 'text').mockRejectedValueOnce(new Error('read failed'));
+    const { evidence } = await analyzeCase({ caseReference: 'ERROR', files: [file] });
+    expect(evidence[0].error).toContain('read failed');
+    expect(evidence[0].integrityStatus).toBe('verified');
+    expect(evidence[0].postAnalysisHash?.sha256).toBe(evidence[0].preAnalysisHash?.sha256);
+  });
+
+  it('reports differing reads as a mismatch without changing the reference result', async () => {
+    const file = new File(['one'], 'synthetic.bin');
+    const originalHash = await sha256(file);
+    const different = new Blob(['two']);
+    vi.spyOn(file, 'arrayBuffer').mockResolvedValueOnce(await file.arrayBuffer()).mockResolvedValueOnce(await different.arrayBuffer());
+    const { evidence } = await analyzeCase({ caseReference: 'MISMATCH', files: [file], expectedHashes: { 'ev-1': originalHash } });
+    expect(evidence[0]).toMatchObject({
+      integrityStatus: 'mismatch', hashVerification: 'match', postAnalysisHash: { sha256: await sha256(different) },
+    });
+  });
+
+  it.each(['pre', 'post', 'both'])('reports integrity as unverified for a %s hash read failure', async (failed) => {
+    const file = new File(['print(1)'], 'unstable.py');
+    const originalHash = await sha256(file);
+    const bytes = await file.arrayBuffer();
+    // Node's Blob.text() also calls arrayBuffer(); isolate the digest reads.
+    vi.spyOn(file, 'text').mockResolvedValue('print(1)');
+    const read = vi.spyOn(file, 'arrayBuffer');
+    if (failed === 'post') read.mockResolvedValueOnce(bytes).mockRejectedValueOnce(new Error('unreadable'));
+    else if (failed === 'pre') read.mockRejectedValueOnce(new Error('unreadable')).mockResolvedValueOnce(bytes);
+    else read.mockRejectedValue(new Error('unreadable'));
+    const { evidence } = await analyzeCase({ caseReference: 'UNVERIFIED', files: [file], expectedHashes: { 'ev-1': originalHash } });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(evidence[0]).toMatchObject({ integrityStatus: 'unverified', hashVerification: failed === 'post' ? 'match' : 'unverified' });
+    expect(evidence[0].analysisStatus).toContain('اكتمل الفحص');
   });
 });

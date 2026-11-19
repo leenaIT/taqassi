@@ -3,6 +3,13 @@
 export type Severity = 'low' | 'medium' | 'high';
 
 export type EvidenceKind = 'image' | 'log' | 'python' | 'other';
+export type IntegrityStatus = 'verified' | 'mismatch' | 'unverified';
+export type AnalysisStage = 'pre-hash' | 'analysis' | 'post-hash' | 'verification';
+
+export interface HashSnapshot {
+  sha256: string;
+  calculatedAt: string; // ISO
+}
 
 export interface Finding {
   id: string;
@@ -28,9 +35,11 @@ export interface Evidence {
   size: number;
   extension: string;
   kind: EvidenceKind;
-  sha256: string;
+  preAnalysisHash?: HashSnapshot;
+  postAnalysisHash?: HashSnapshot;
+  integrityStatus: IntegrityStatus;
   expectedHash?: string;
-  hashVerification?: 'match' | 'mismatch';
+  hashVerification?: 'match' | 'mismatch' | 'unverified';
   detectedType: string | null; // من Magic Bytes
   extensionMatch: boolean | null;
   metadata?: Record<string, unknown>;
@@ -56,4 +65,5 @@ export interface AnalyzeCaseInput {
   files: File[];
   expectedHashes?: Record<string, string>; // evidence id → SHA-256
   isDemo?: boolean;
+  onStage?: (stage: AnalysisStage) => void | Promise<void>;
 }

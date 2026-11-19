@@ -1,119 +1,148 @@
+import { useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
+import FindingEvidence from '../components/FindingEvidence';
 import { useCase } from '../context/CaseContext';
+import { evidenceType, formatSize, integrityLabels, referenceLabels, severityLabels } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
+import type { Evidence, HashSnapshot } from '../types/analysis';
 
-function formatBytes(bytes: number) {
-  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function ReportHash({ label, snapshot }: { label: string; snapshot?: HashSnapshot }) {
+  return (
+    <div className="report-hash">
+      <dt>{label}</dt>
+      <dd>{snapshot ? <>
+        <code dir="ltr">{snapshot.sha256}</code>
+        <time dateTime={snapshot.calculatedAt}>{new Date(snapshot.calculatedAt).toLocaleString('ar')}</time>
+      </> : 'تعذر حساب البصمة'}</dd>
+    </div>
+  );
+}
+
+function ReportEvidence({ evidence, index, findingCount }: { evidence: Evidence; index: number; findingCount: number }) {
+  const integrity = integrityLabels[evidence.integrityStatus];
+  const metadata = Object.entries(evidence.metadata ?? {});
+  return (
+    <section className="report-evidence">
+      <h3>{index + 1}. <bdi>{evidence.filename}</bdi></h3>
+      <dl className="detail-grid">
+        <div><dt>النوع</dt><dd><bdi>{evidenceType(evidence)}</bdi></dd></div>
+        <div><dt>الحجم</dt><dd><bdi dir="ltr">{formatSize(evidence.size)}</bdi></dd></div>
+        <div><dt>الامتداد</dt><dd><bdi>{evidence.extension || 'غير محدد'}</bdi></dd></div>
+        <div><dt>التوقيع</dt><dd><bdi>{evidence.detectedType ?? 'لا يوجد توقيع مدعوم'}</bdi></dd></div>
+        <div><dt>مطابقة الامتداد</dt><dd>{evidence.extensionMatch === null ? 'غير حاسمة' : evidence.extensionMatch ? 'متوافق' : 'غير متوافق'}</dd></div>
+        <div><dt>وقت الفحص</dt><dd><time dateTime={evidence.analyzedAt}>{new Date(evidence.analyzedAt).toLocaleString('ar')}</time></dd></div>
+        <div><dt>المؤشرات</dt><dd>{findingCount}</dd></div>
+      </dl>
+      <div className="report-integrity">
+        <p><strong>{integrity.title}</strong> — {integrity.description}</p>
+        <dl>
+          <ReportHash label="بصمة SHA-256 قبل التحليل" snapshot={evidence.preAnalysisHash} />
+          <ReportHash label="بصمة SHA-256 بعد التحليل" snapshot={evidence.postAnalysisHash} />
+          {evidence.expectedHash && (
+            <div className="report-hash">
+              <dt>البصمة المرجعية</dt>
+              <dd><code dir="ltr">{evidence.expectedHash}</code></dd>
+              <dd>المقارنة مع بصمة ما قبل التحليل: <strong>{referenceLabels[evidence.hashVerification ?? 'unverified']}</strong></dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      {evidence.metadataStatus && <p>{evidence.metadataStatus}</p>}
+      {metadata.length > 0 && <>
+        <dl className="detail-grid">
+          {metadata.map(([key, value]) => <div key={key}><dt>{metadataLabel(key)}</dt><dd dir="auto">{String(value)}</dd></div>)}
+        </dl>
+        {metadata.some(([key]) => key.startsWith('gps')) && <p className="report-warning">قد تتضمن البيانات موقعًا دقيقًا. راجعها قبل مشاركة التقرير.</p>}
+      </>}
+      {evidence.analysisStatus && <p>{evidence.analysisStatus}</p>}
+      {evidence.error && <p className="report-warning">{evidence.error}</p>}
+    </section>
+  );
 }
 
 export default function Report() {
   const { caseResult, setAnalystNotes } = useCase();
+  const [generatedAt] = useState(() => new Date().toISOString());
   if (!caseResult) return <Navigate to="/intake" replace />;
 
-  const generatedAt = new Date().toLocaleString('ar');
   return (
     <main className="page-shell report-page">
-      <div className="page-heading no-print">
-        <span className="eyebrow">الخطوة ٣ من ٣ · التقرير</span>
+      <header className="page-heading report-toolbar no-print">
         <h1>معاينة التقرير</h1>
-        <p>اطبع التقرير أو اختر «حفظ بصيغة PDF» من نافذة الطباعة. يدعم المستند العربية واتجاه RTL.</p>
-      </div>
-
-      <article className="report-document" dir="rtl">
+        <button type="button" className="button button-primary" onClick={() => window.print()}>حفظ التقرير PDF <span aria-hidden="true">↗</span></button>
+      </header>
+      <details className="disclosure report-notes no-print">
+        <summary>ملاحظات المحلل <small>اختياري</small></summary>
+        <div className="disclosure-body">
+          <label className="field">
+            <span>أضف ملاحظاتك للتقرير</span>
+            <textarea value={caseResult.analystNotes ?? ''} onChange={(event) => setAnalystNotes(event.target.value)} rows={3} maxLength={5000} dir="auto" />
+          </label>
+        </div>
+      </details>
+      <article className="report-document" aria-labelledby="report-title">
         <header className="report-header">
-          <div>
-            <span className="eyebrow">تقرير تقصّي رقمي محدود</span>
-            <h1>تقرير توثيق وتحليل الأدلة</h1>
-          </div>
-          <p>تاريخ إعداد التقرير<br /><bdi>{generatedAt}</bdi></p>
+          <div><span className="report-brand">تقصّي <bdi lang="en">TAQASSI</bdi></span><h2 id="report-title">تقرير فحص الأدلة الرقمية</h2></div>
+          <time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar')}</time>
         </header>
-        {caseResult.isDemo && <p className="demo-notice"><strong>نسخة تدريبية</strong> — بيانات اصطناعية للتوضيح وليست أدلة حقيقية.</p>}
-
+        {caseResult.isDemo && <p className="report-demo">بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>}
         <section className="report-section">
-          <h2>معلومات القضية</h2>
-          <dl className="report-info-grid">
-            <div><dt>رقم القضية</dt><dd><bdi>{caseResult.caseReference}</bdi></dd></div>
-            <div><dt>المحلل</dt><dd>{caseResult.analystName || 'غير محدد'}</dd></div>
-            <div><dt>عدد الأدلة</dt><dd>{caseResult.evidence.length}</dd></div>
-            <div><dt>المؤشرات</dt><dd>{caseResult.findings.length}</dd></div>
+          <h3>معلومات القضية</h3>
+          <dl className="detail-grid">
+            <div><dt>المرجع</dt><dd><bdi>{caseResult.caseReference}</bdi></dd></div>
+            <div><dt>المحلل</dt><dd><bdi>{caseResult.analystName || 'غير محدد'}</bdi></dd></div>
           </dl>
         </section>
-
         <section className="report-section">
-          <h2>سجل الأدلة والبصمات</h2>
+          <h3>ملخص الأدلة</h3>
+          <p>{caseResult.evidence.length} ملفات · {caseResult.findings.length} مؤشرات أمنية</p>
+        </section>
+        <section className="report-section">
+          <h3>توثيق الأدلة والتحقق من سلامتها</h3>
           {caseResult.evidence.map((evidence, index) => (
-            <section className="report-evidence" key={evidence.id}>
-              <h3>{index + 1}. <bdi dir="auto">{evidence.filename}</bdi></h3>
-              <dl className="report-info-grid">
-                <div><dt>الحجم</dt><dd>{formatBytes(evidence.size)}</dd></div>
-                <div><dt>الامتداد</dt><dd dir="ltr">{evidence.extension || 'غير محدد'}</dd></div>
-                <div><dt>النوع المكتشف</dt><dd>{evidence.detectedType ?? 'لا توجد مطابقة مع التوقيعات المدعومة'}</dd></div>
-                <div><dt>مطابقة الامتداد</dt><dd>{evidence.extensionMatch === null ? 'غير حاسمة' : evidence.extensionMatch ? 'متوافق' : 'غير متوافق'}</dd></div>
-                <div className="report-hash"><dt>SHA-256</dt><dd dir="ltr">{evidence.sha256 || 'تعذر حسابها'}</dd></div>
-                {evidence.expectedHash && <>
-                  <div className="report-hash"><dt>البصمة المرجعية</dt><dd dir="ltr">{evidence.expectedHash}</dd></div>
-                  <div><dt>نتيجة المقارنة</dt><dd>{evidence.hashVerification === 'match' ? 'مطابقة' : 'غير مطابقة'}</dd></div>
-                </>}
-              </dl>
-              {evidence.metadata && Object.keys(evidence.metadata).length > 0 && (
-                <div className="report-metadata"><strong>بيانات وصفية مستخرجة</strong>
-                  <dl>{Object.entries(evidence.metadata).map(([key, value]) => <div key={key}><dt>{metadataLabel(key)}</dt><dd>{String(value)}</dd></div>)}</dl>
-                  {Object.keys(evidence.metadata).some((key) => key.startsWith('gps')) && (
-                    <p className="report-warning">تتضمن البيانات إحداثيات موقع دقيقة؛ تحقّق من ملاءمة مشاركتها.</p>
-                  )}
-                </div>
-              )}
-              {evidence.metadataStatus && <p>{evidence.metadataStatus}</p>}
-              {evidence.analysisStatus && <p>{evidence.analysisStatus}</p>}
-              {evidence.error && <p className="report-warning">{evidence.error}</p>}
-            </section>
+            <ReportEvidence key={evidence.id} evidence={evidence} index={index}
+              findingCount={caseResult.findings.filter(({ evidenceId }) => evidenceId === evidence.id).length} />
           ))}
         </section>
-
         <section className="report-section">
-          <h2>المؤشرات والتوصيات</h2>
-          {!caseResult.findings.length ? <p>لم تُعثر على مؤشرات مطابقة للقواعد المحدودة. لا يعني ذلك خلو الأدلة من المخاطر.</p> : (
+          <h3>المؤشرات والأدلة الداعمة</h3>
+          {caseResult.findings.length === 0 ? <p>لم تُسجّل مؤشرات ضمن الفحوصات المنفذة.</p> : (
             <ol className="report-findings">
               {caseResult.findings.map((finding) => {
                 const evidence = caseResult.evidence.find((item) => item.id === finding.evidenceId);
                 return (
                   <li key={finding.id}>
-                    <h3>{finding.title} <small>({finding.severity === 'high' ? 'مرتفع' : finding.severity === 'medium' ? 'متوسط' : 'منخفض'})</small></h3>
+                    <h4>{finding.title} <small>· {severityLabels[finding.severity]}</small></h4>
+                    <p><bdi>{evidence?.filename ?? 'غير محدد'}</bdi> · <bdi>{finding.ruleId}</bdi></p>
                     <p>{finding.interpretation}</p>
-                    <p><strong>الدليل:</strong> {evidence?.filename ?? 'غير معروف'}{finding.evidence.lineNumbers?.length ? ` — الأسطر ${finding.evidence.lineNumbers.join('، ')}` : ''}</p>
-                    {finding.evidence.snippet && <pre dir="ltr">{finding.evidence.snippet}</pre>}
-                    <p><strong>التوصية:</strong> {finding.recommendation}</p>
+                    <FindingEvidence evidence={finding.evidence} />
                   </li>
                 );
               })}
             </ol>
           )}
         </section>
-
-        <section className="report-section no-print">
-          <label className="field">
-            <span>ملاحظات المحلل <small>اختياري — تضاف إلى نسخة الطباعة</small></span>
-            <textarea value={caseResult.analystNotes ?? ''} onChange={(event) => setAnalystNotes(event.target.value)} rows={5} maxLength={5000} placeholder="دوّن ملاحظات المراجعة والسياق..." />
-          </label>
-        </section>
-        {caseResult.analystNotes && (
-          <section className="report-section print-notes">
-            <h2>ملاحظات المحلل</h2>
-            <p className="notes-content">{caseResult.analystNotes}</p>
+        {caseResult.findings.length > 0 && (
+          <section className="report-section">
+            <h3>التوصيات</h3>
+            <ol className="report-recommendations">
+              {caseResult.findings.map((finding) => <li key={finding.id}>{finding.recommendation}</li>)}
+            </ol>
           </section>
         )}
-
+        {caseResult.analystNotes && (
+          <section className="report-section">
+            <h3>ملاحظات المحلل</h3><p className="notes-content" dir="auto">{caseResult.analystNotes}</p>
+          </section>
+        )}
         <section className="report-section">
-          <h2>حدود التحليل وإخلاء المسؤولية</h2>
+          <h3>حدود التحليل</h3>
           <ul className="report-limitations">{caseResult.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul>
-          <p className="disclaimer">هذا التقرير يوثق نتائج أدوات فحص محدودة على الملفات المختارة فقط. المؤشرات لا تثبت وقوع اختراق أو هوية فاعل، ولا تمثل رأيًا قانونيًا أو شهادة امتثال.</p>
+          <p className="report-warning">لا يثبت التقرير وقوع اختراق أو هوية فاعل، ولا يمثل رأيًا قانونيًا أو شهادة امتثال.</p>
         </section>
-        <footer className="report-footer">أُنشئ محليًا في المتصفح · لم تُرسل الملفات أو النتائج إلى خادم خارجي</footer>
       </article>
-
       <div className="page-actions no-print">
         <Link to="/results" className="button button-secondary">العودة للنتائج</Link>
-        <button type="button" className="button button-primary" onClick={() => window.print()}>طباعة / حفظ PDF <span aria-hidden="true">↗</span></button>
       </div>
     </main>
   );

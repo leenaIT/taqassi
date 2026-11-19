@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FileUploader from '../components/FileUploader';
+import ProcessingProgress from '../components/ProcessingProgress';
 import { useCase } from '../context/CaseContext';
 import { analyzeCase } from '../services/analyzeCase';
 import { MAX_FILE_SIZE } from '../constants/files';
+import type { AnalysisStage } from '../types/analysis';
+import { showAnalysisStage } from '../utils/analysisProgress';
 
 export default function Intake() {
   const navigate = useNavigate();
@@ -12,108 +15,85 @@ export default function Intake() {
   const [caseReference, setCaseReference] = useState('');
   const [analystName, setAnalystName] = useState('');
   const [expectedHash, setExpectedHash] = useState('');
-  const [hashEvidence, setHashEvidence] = useState('ev-1');
+  const [hashFile, setHashFile] = useState<File>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<AnalysisStage | null>(null);
+  const hashFileIndex = files.indexOf(hashFile ?? files[0]);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
     setError('');
-    if (!files.length) {
-      setError('أضف ملفًا واحدًا على الأقل للمتابعة.');
-      return;
-    }
-    if (files.some((file) => file.size > MAX_FILE_SIZE)) {
-      setError('أزل الملفات التي تتجاوز 50 MB ثم أعد المحاولة.');
-      return;
-    }
-    if (expectedHash.trim() && !/^[a-fA-F0-9]{64}$/.test(expectedHash.trim())) {
-      setError('أدخل بصمة SHA-256 صحيحة تتكون من 64 خانة سداسية عشرية.');
-      return;
-    }
+    const reference = expectedHash.trim();
+    if (!files.length) return setError('أضف ملفًا للمتابعة.');
+    if (files.some((file) => file.size > MAX_FILE_SIZE)) return setError('أزل الملفات التي تتجاوز حد 50 MB.');
+    if (reference && !/^[a-fA-F0-9]{64}$/.test(reference)) return setError('أدخل بصمة SHA-256 من 64 خانة سداسية عشرية.');
+    if (reference && hashFileIndex < 0) return setError('اختر الملف المقصود بالبصمة المرجعية.');
+
     setBusy(true);
     try {
       const result = await analyzeCase({
         caseReference: caseReference.trim() || 'غير محدد',
         analystName: analystName.trim() || undefined,
         files,
-        expectedHashes: expectedHash.trim()
-          ? { [files[Number(hashEvidence.replace('ev-', '')) - 1] ? hashEvidence : 'ev-1']: expectedHash.trim() }
-          : undefined,
+        expectedHashes: reference ? { [`ev-${hashFileIndex + 1}`]: reference } : undefined,
+        onStage: showAnalysisStage(setStage),
       });
       setCaseResult(result);
       navigate('/results');
-    } catch (cause) {
-      setError(cause instanceof Error ? `تعذر بدء التحليل: ${cause.message}` : 'تعذر بدء التحليل. تحقق من صلاحية الملفات وحاول مجددًا.');
+    } catch {
+      setError('تعذر إكمال الفحص. حاول مجددًا.');
     } finally {
       setBusy(false);
+      setStage(null);
     }
   }
 
   return (
-    <main className="page-shell">
-      <div className="page-heading">
-        <span className="eyebrow">الخطوة ١ من ٣ · استلام الأدلة</span>
-        <h1>أضف أدلتك الرقمية</h1>
-        <p>أدخل معلومات القضية واختر الملفات. يُجرى التوثيق والفحص على جهازك فقط.</p>
-      </div>
-      <div className="privacy-notice">
-        <strong>خصوصيتك محفوظة</strong>
-        <span>لا حساب، لا رفع ملفات، ولا تخزين دائم. تُمسح البيانات عند إغلاق الصفحة أو تحديثها.</span>
-      </div>
-      <form className="intake-form" onSubmit={handleSubmit}>
-        <section className="form-section">
-          <div className="section-title">
-            <span className="section-index">01</span>
-            <div><h2>ملفات الأدلة</h2><p>الصيغ خارج نطاق التحليل ستُوثّق دون تحليل محتواها.</p></div>
-          </div>
-          <FileUploader files={files} onChange={setFiles} disabled={busy} />
-        </section>
-        <section className="form-section">
-          <div className="section-title">
-            <span className="section-index">02</span>
-            <div><h2>بيانات القضية</h2><p>تُحفظ هذه البيانات في ذاكرة الصفحة الحالية فقط.</p></div>
-          </div>
+    <main className="page-shell intake-page">
+      <header className="page-heading"><h1>إضافة الأدلة</h1></header>
+      {stage ? <ProcessingProgress stage={stage} /> : (
+        <form className="panel intake-form" onSubmit={handleSubmit}>
+          <FileUploader files={files} onChange={(next) => { setFiles(next); setError(''); }} disabled={busy} />
           <div className="form-grid">
             <label className="field">
-              <span>رقم القضية <small>اختياري</small></span>
-              <input value={caseReference} onChange={(event) => setCaseReference(event.target.value)} placeholder="مثال: IR-2026-014" maxLength={120} />
+              <span>مرجع القضية <small>اختياري</small></span>
+              <input value={caseReference} onChange={(event) => setCaseReference(event.target.value)} dir="auto" maxLength={120} disabled={busy} />
             </label>
             <label className="field">
               <span>اسم المحلل <small>اختياري</small></span>
-              <input value={analystName} onChange={(event) => setAnalystName(event.target.value)} placeholder="الاسم" maxLength={120} />
+              <input value={analystName} onChange={(event) => setAnalystName(event.target.value)} dir="auto" maxLength={120} disabled={busy} />
             </label>
           </div>
-        </section>
-        <section className="form-section">
-          <div className="section-title">
-            <span className="section-index">03</span>
-            <div><h2>التحقق من بصمة مرجعية</h2><p>اختياري — تتم المقارنة مع بصمة SHA-256 المحسوبة للملف المحدد.</p></div>
-          </div>
-          <div className="hash-reference-row">
-            <label className="field">
-              <span>البصمة المرجعية</span>
-              <input className="hash-input" dir="ltr" value={expectedHash} onChange={(event) => setExpectedHash(event.target.value)} placeholder="64 خانة سداسية عشرية" maxLength={64} spellCheck={false} />
-            </label>
-            {files.length > 1 && (
+          <details className="disclosure">
+            <summary>بصمة مرجعية <small>اختياري</small></summary>
+            <div className="disclosure-body form-grid">
               <label className="field">
-                <span>الملف المستهدف</span>
-                <select value={hashEvidence} onChange={(event) => setHashEvidence(event.target.value)}>
-                  {files.map((file, index) => <option key={`${file.name}-${index}`} value={`ev-${index + 1}`}>{file.name}</option>)}
-                </select>
+                <span>بصمة SHA-256</span>
+                <input className="hash-input" dir="ltr" value={expectedHash}
+                  onChange={(event) => { setExpectedHash(event.target.value); setHashFile((current) => current ?? files[0]); setError(''); }}
+                  placeholder="64 خانة سداسية عشرية" maxLength={64} spellCheck={false} autoComplete="off" disabled={busy} />
               </label>
-            )}
+              {(files.length > 1 || (files.length > 0 && hashFileIndex < 0)) && (
+                <label className="field">
+                  <span>الملف المستهدف</span>
+                  <select value={hashFileIndex} onChange={(event) => { setHashFile(files[Number(event.target.value)]); setError(''); }} disabled={busy}>
+                    {hashFileIndex < 0 && <option value={-1} disabled>اختر ملفًا</option>}
+                    {files.map((file, index) => <option key={index} value={index}>{file.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          </details>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="form-submit">
+            <button type="submit" className="button button-primary" disabled={!files.length || busy}>
+              بدء الفحص <span aria-hidden="true">←</span>
+            </button>
           </div>
-        </section>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="form-submit">
-          <p>سيستغرق الحساب وقتًا أطول مع الملفات الكبيرة. تبقى بياناتك في المتصفح.</p>
-          <button type="submit" className="button button-primary" disabled={!files.length || busy}>
-            {busy ? 'جارٍ حساب البصمات وفحص الملفات…' : 'بدء التوثيق والتحليل'}
-            {!busy && <span aria-hidden="true">←</span>}
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
     </main>
   );
 }

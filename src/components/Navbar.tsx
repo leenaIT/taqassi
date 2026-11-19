@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 function Mark() {
   return (
@@ -11,30 +11,15 @@ function Mark() {
   );
 }
 
-function Arrow() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export default function Navbar() {
+  const { pathname } = useLocation();
   return (
     <nav className="site-nav" dir="rtl" aria-label="التنقل الرئيسي">
       <Link to="/" className="brand-link" aria-label="تقصّي — الصفحة الرئيسية">
         <Mark />
-        <span>
-          <span className="brand-name">تقصّي</span>
-          <span className="brand-subtitle">دفتر فحص الأدلة الرقمية</span>
-        </span>
+        <span className="brand-name">تقصّي</span><span className="brand-latin" lang="en">TAQASSI</span>
       </Link>
-      <div className="nav-links">
-        <Link to="/intake" className="nav-link">طريقة العمل</Link>
-        <Link to="/results" className="nav-link">المؤشرات</Link>
-        <Link to="/report" className="nav-link">التقرير</Link>
-        <Link to="/intake" className="nav-cta">ابدأ فحص دليل <Arrow /></Link>
-      </div>
+      {pathname !== '/' && <Link to="/" className="nav-link">الرئيسية</Link>}
     </nav>
   );
 }

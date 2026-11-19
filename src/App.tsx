@@ -1,4 +1,5 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import { CaseProvider } from './context/CaseContext';
 import Intake from './pages/Intake';
@@ -6,11 +7,20 @@ import Landing from './pages/Landing';
 import Report from './pages/Report';
 import Results from './pages/Results';
 
+function ResetScroll() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 // HashRouter بدل BrowserRouter لأن GitHub Pages يطلّع 404 عند Refresh
 export default function App() {
   return (
     <CaseProvider>
       <HashRouter>
+        <ResetScroll />
         <Navbar />
         <Routes>
           <Route path="/" element={<Landing />} />

@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.local/**', '.agents/**']),
+  // The standalone design sandbox has its own TypeScript checks.
+  globalIgnores(['dist', '.local/**', '.agents/**', 'artifacts/mockup-sandbox/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
