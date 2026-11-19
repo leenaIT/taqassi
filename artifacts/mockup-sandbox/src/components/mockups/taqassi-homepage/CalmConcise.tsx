@@ -1,89 +1,55 @@
+import { useState } from 'react';
+import { ArrowLeft, ArrowUpRight, FilePlus2, FileText, ScanSearch, ShieldCheck } from 'lucide-react';
 import './CalmConcise.css';
 
-function Mark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M5 17.5 17.5 5M8 5h9v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="6.5" cy="18" r="1.5" fill="currentColor" />
-    </svg>
-  );
-}
-
-function Arrow() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function LocalIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 3 19 6v5c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M8 12h8M12 8v8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+const steps = [
+  { label: 'أضف الدليل', icon: FilePlus2 },
+  { label: 'راجع المؤشرات', icon: ScanSearch },
+  { label: 'احفظ التقرير', icon: FileText },
+];
 
 export function CalmConcise() {
+  const [showPreviewNote, setShowPreviewNote] = useState(false);
+
   return (
-    <div className="taqassi-calm" dir="rtl">
+    <div className="taqassi-calm" dir="rtl" lang="ar">
       <header className="calm-header">
-        <a className="calm-brand" href="#top" aria-label="تقصّي — الصفحة الرئيسية">
-          <span className="calm-brand-mark"><Mark /></span>
-          <span className="calm-brand-copy"><strong>تقصّي</strong><small>دفتر فحص الأدلة الرقمية</small></span>
-        </a>
-        <span className="calm-edition">مساحة فحص محلية</span>
+        <span className="calm-brand">
+          <span className="calm-mark"><ArrowUpRight aria-hidden="true" /></span>
+          تقصّي
+        </span>
       </header>
 
-      <main id="top">
+      <main className="calm-main">
         <section className="calm-hero" aria-labelledby="calm-title">
-          <div className="calm-hero-copy">
-            <p className="calm-overline"><span /> توثيق هادئ. مراجعة أوضح.</p>
-            <h1 id="calm-title">افهم ما في<br />ملفاتك <em>الرقمية.</em></h1>
-            <p className="calm-intro">تقصّي يساعدك على فحص الملفات وتوثيق المؤشرات وسياقها.</p>
-            <div className="calm-actions">
-              <a className="calm-primary" href="#intake">ابدأ فحص دليل <Arrow /></a>
-              <button className="calm-secondary" type="button">جرّب ببيانات تدريبية</button>
-            </div>
-            <p className="calm-privacy"><LocalIcon /> تحليل الملفات يتم محلياً في متصفحك.</p>
+          <div className="calm-emblem" aria-hidden="true">
+            <span className="calm-emblem-tile"><ScanSearch strokeWidth={1.4} /></span>
           </div>
-
-          <div className="calm-art" aria-hidden="true">
-            <div className="calm-art-halo" />
-            <div className="calm-orbit orbit-one" />
-            <div className="calm-orbit orbit-two" />
-            <div className="calm-paper">
-              <div className="paper-head"><span>تقصّي / ٠١</span><i /></div>
-              <div className="paper-symbol"><Mark /></div>
-              <div className="paper-line line-long" />
-              <div className="paper-line line-mid" />
-              <div className="paper-line line-short" />
-              <div className="paper-foot"><span /><span /></div>
-            </div>
-            <span className="calm-art-caption">ملاحظة مرتبطة بمصدرها</span>
+          <h1 id="calm-title">فحص الأدلة الرقمية<span>.</span></h1>
+          <p className="calm-intro">وثّق ملفاتك، راجع المؤشرات، واحفظ تقريرك.</p>
+          <div className="calm-actions">
+            <button className="calm-primary" type="button" onClick={() => setShowPreviewNote(true)}>
+              ابدأ الفحص <ArrowLeft aria-hidden="true" />
+            </button>
+            <button className="calm-secondary" type="button" onClick={() => setShowPreviewNote(true)}>
+              جرّب ببيانات تدريبية
+            </button>
+          </div>
+          <p className="calm-privacy"><ShieldCheck aria-hidden="true" /> التحليل داخل متصفحك، دون رفع الملفات.</p>
+          <div className="calm-preview-note" role="status">
+            {showPreviewNote && 'للتجربة الفعلية، افتح معاينة التطبيق.'}
           </div>
         </section>
 
-        <section className="calm-process" aria-labelledby="calm-process-title">
-          <div className="process-title">
-            <span className="calm-section-label">ببساطة</span>
-            <h2 id="calm-process-title">من الملف إلى الملاحظة.</h2>
-          </div>
-          <ol className="process-list">
-            <li><span>١</span><strong>أضف ملفاتك</strong></li>
-            <li><span>٢</span><strong>راجع المؤشرات</strong></li>
-            <li><span>٣</span><strong>وثّق ما ظهر</strong></li>
+        <section className="calm-process" aria-label="خطوات الفحص">
+          <ol className="calm-steps">
+            {steps.map(({ label, icon: Icon }) => (
+              <li key={label}><Icon aria-hidden="true" strokeWidth={1.6} /><span>{label}</span></li>
+            ))}
           </ol>
-          <p className="calm-caveat">المؤشرات للمراجعة، وليست إثباتاً.</p>
+          <p>المؤشرات للمراجعة، وليست إثباتًا.</p>
         </section>
       </main>
-
-      <footer className="calm-footer">
-        <span className="footer-brand"><Mark /> تقصّي</span>
-        <span>ملفاتك تبقى على جهازك.</span>
-      </footer>
     </div>
   );
 }
