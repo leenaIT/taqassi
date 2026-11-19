@@ -26,10 +26,10 @@ export default function Intake() {
     if (busy) return;
     setError('');
     const reference = expectedHash.trim();
-    if (!files.length) return setError('أضف ملفًا للمتابعة.');
-    if (files.some((file) => file.size > MAX_FILE_SIZE)) return setError('أزل الملفات التي تتجاوز حد 50 MB.');
-    if (reference && !/^[a-fA-F0-9]{64}$/.test(reference)) return setError('أدخل بصمة SHA-256 من 64 خانة سداسية عشرية.');
-    if (reference && hashFileIndex < 0) return setError('اختر الملف المقصود بالبصمة المرجعية.');
+    if (!files.length) return setError('أضف ملفًا أولًا.');
+    if (files.some((file) => file.size > MAX_FILE_SIZE)) return setError('الحد 50 MB لكل ملف.');
+    if (reference && !/^[a-fA-F0-9]{64}$/.test(reference)) return setError('أدخل بصمة SHA-256 من 64 خانة.');
+    if (reference && hashFileIndex < 0) return setError('اختر الملف المرتبط بالبصمة.');
 
     setBusy(true);
     try {

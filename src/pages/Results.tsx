@@ -16,9 +16,9 @@ export default function Results() {
       <header className="page-heading">
         <h1>نتائج الفحص</h1>
         <div className="results-summary">
-          <span><strong>{caseResult.evidence.length}</strong> ملفات</span>
-          <span><strong>{caseResult.findings.length}</strong> مؤشرات أمنية</span>
-          {caseResult.isDemo && <span className="demo-badge">بيانات تدريبية اصطناعية</span>}
+          <span><strong>{caseResult.evidence.length}</strong> أدلة</span>
+          <span><strong>{caseResult.findings.length}</strong> مؤشرات</span>
+          {caseResult.isDemo && <span className="demo-badge">بيانات تجريبية</span>}
         </div>
       </header>
 

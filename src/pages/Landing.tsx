@@ -17,7 +17,7 @@ export default function Landing() {
           </svg>
         </div>
         <h1 id="hero-title">من الدليل إلى <span>المعلومة الأمنية</span></h1>
-        <p className="hero-lede">وثّق أدلتك الرقمية، حلّل محتواها، وتحقق من سلامتها في مكان واحد.</p>
+        <p className="hero-lede">وثّق أدلتك، حلّلها، وتحقق من سلامتها.</p>
         <div className="hero-actions">
           {stage ? <button type="button" className="button button-primary" disabled>ابدأ التحليل <span aria-hidden="true">←</span></button>
             : <Link to="/intake" className="button button-primary">ابدأ التحليل <span aria-hidden="true">←</span></Link>}
