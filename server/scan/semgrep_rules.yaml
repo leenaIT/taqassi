@@ -65,3 +65,33 @@ rules:
       - pattern: cryptography.fernet.Fernet(b"...")
       - pattern: Crypto.Cipher.AES.new("...", ...)
       - pattern: Crypto.Cipher.AES.new(b"...", ...)
+      - patterns:
+          - pattern-inside: |
+              $K = "..."
+              ...
+          - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM($K)
+      - patterns:
+          - pattern-inside: |
+              $K = b"..."
+              ...
+          - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM($K)
+      - patterns:
+          - pattern-inside: |
+              $K = "..."
+              ...
+          - pattern: cryptography.fernet.Fernet($K)
+      - patterns:
+          - pattern-inside: |
+              $K = b"..."
+              ...
+          - pattern: cryptography.fernet.Fernet($K)
+      - patterns:
+          - pattern-inside: |
+              $K = "..."
+              ...
+          - pattern: Crypto.Cipher.AES.new($K, ...)
+      - patterns:
+          - pattern-inside: |
+              $K = b"..."
+              ...
+          - pattern: Crypto.Cipher.AES.new($K, ...)
