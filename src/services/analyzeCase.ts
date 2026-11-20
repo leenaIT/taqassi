@@ -80,9 +80,16 @@ export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> 
           if (kind === 'log') {
             const parsed = parseApacheLog(text);
             findings.push(...analyzeLog(text, id));
+            const malformedLineNumbers = parsed.malformedLineNumbers.length
+              ? ` (الأسطر: ${parsed.malformedLineNumbers.slice(0, 10).join('، ')}${
+                parsed.malformedLineNumbers.length > 10
+                  ? `، و ${parsed.malformedLineNumbers.length - 10} أخرى`
+                  : ''
+              })`
+              : '';
             item.analysisStatus = parsed.entries.length
-              ? `قُرئت ${parsed.entries.length} أسطر Apache صالحة؛ تعذر تفسير ${parsed.malformedLines} سطر.`
-              : `لم يُعثر على أسطر Apache صالحة؛ تعذر تفسير ${parsed.malformedLines} سطر.`;
+              ? `قُرئت ${parsed.entries.length} أسطر Apache صالحة؛ تعذر تفسير ${parsed.malformedLines} سطر${malformedLineNumbers}.`
+              : `لم يُعثر على أسطر Apache صالحة؛ تعذر تفسير ${parsed.malformedLines} سطر${malformedLineNumbers}.`;
           } else {
             const codeFindings = scanPython(text, id);
             findings.push(...codeFindings);

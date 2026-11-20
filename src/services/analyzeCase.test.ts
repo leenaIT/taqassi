@@ -80,6 +80,15 @@ describe('case analysis integration', () => {
     expect(mismatch.evidence[0]).toMatchObject({ hashVerification: 'mismatch', integrityStatus: 'verified' });
   });
 
+  it('lists the first ten malformed log lines and summarizes the remainder', async () => {
+    const content = Array.from({ length: 12 }, (_, index) => `bad line ${index + 1}`).join('\n');
+    const file = new File([content], 'broken.log');
+    const result = await analyzeCase({ caseReference: 'MALFORMED', files: [file] });
+    expect(result.evidence[0].analysisStatus).toBe(
+      'لم يُعثر على أسطر Apache صالحة؛ تعذر تفسير 12 سطر (الأسطر: 1، 2، 3، 4، 5، 6، 7، 8، 9، 10، و 2 أخرى).',
+    );
+  });
+
   it('runs the bundled demo files through the same analyzers used for uploaded files', async () => {
     const files = createDemoFiles();
     const demo = await analyzeCase({

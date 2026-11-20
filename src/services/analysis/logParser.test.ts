@@ -17,6 +17,7 @@ describe('Apache log parsing', () => {
     expect(parsed.entries[1].method).toBe('M-SEARCH');
     expect(parsed.entries[0].timestamp.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(parsed.malformedLines).toBe(1);
+    expect(parsed.malformedLineNumbers).toEqual([2]);
   });
 
   it('handles empty logs and rejects malformed or impossible timestamps', () => {
@@ -25,6 +26,7 @@ describe('Apache log parsing', () => {
     const parsed = parseApacheLog(`${line(0).replace('01/Jan/2026:00:00:00', '31/Feb/2026:25:61:61')}\nmalformed`);
     expect(parsed.entries).toHaveLength(0);
     expect(parsed.malformedLines).toBe(2);
+    expect(parsed.malformedLineNumbers).toEqual([1, 2]);
   });
 });
 

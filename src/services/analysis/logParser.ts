@@ -14,6 +14,7 @@ export interface LogEntry {
 export interface ParsedLog {
   entries: LogEntry[];
   malformedLines: number;
+  malformedLineNumbers: number[];
 }
 
 const APACHE_LINE =
@@ -54,22 +55,26 @@ function parseApacheTimestamp(value: string): Date | null {
 export function parseApacheLog(text: string): ParsedLog {
   const entries: LogEntry[] = [];
   let malformedLines = 0;
+  const malformedLineNumbers: number[] = [];
   text.split(/\r?\n/).forEach((line, index) => {
     if (!line.trim()) return;
     const match = APACHE_LINE.exec(line);
     if (!match) {
       malformedLines += 1;
+      malformedLineNumbers.push(index + 1);
       return;
     }
     const [, ip, timestampText, method, path, statusText] = match;
     const timestamp = parseApacheTimestamp(timestampText);
     if (!timestamp) {
       malformedLines += 1;
+      malformedLineNumbers.push(index + 1);
       return;
     }
     const status = Number(statusText);
     if (status < 100 || status > 599) {
       malformedLines += 1;
+      malformedLineNumbers.push(index + 1);
       return;
     }
     entries.push({
@@ -81,5 +86,5 @@ export function parseApacheLog(text: string): ParsedLog {
       status,
     });
   });
-  return { entries, malformedLines };
+  return { entries, malformedLines, malformedLineNumbers };
 }
