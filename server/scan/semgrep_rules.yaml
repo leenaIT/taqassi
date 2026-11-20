@@ -58,21 +58,10 @@ rules:
     languages: [python]
     metadata:
       cwe: "CWE-321: Use of Hard-coded Cryptographic Key"
-    patterns:
-      - pattern-either:
-          - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM($KEY)
-          - pattern: cryptography.fernet.Fernet($KEY)
-          - pattern: Crypto.Cipher.$CIPHER.new($KEY, ...)
-          - pattern: cryptography.hazmat.primitives.ciphers.algorithms.$ALGORITHM($KEY)
-      - pattern-either:
-          - metavariable-regex:
-              metavariable: $KEY
-              regex: '^(?:[bBrRuU]{0,2})?["'']'
-          - patterns:
-              - pattern-inside: |
-                  $KEY = $LITERAL
-                  ...
-              - metavariable-regex:
-                  metavariable: $LITERAL
-                  regex: '^(?:[bBrRuU]{0,2})?["'']'
-      - focus-metavariable: $KEY
+    pattern-either:
+      - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM("...")
+      - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM(b"...")
+      - pattern: cryptography.fernet.Fernet("...")
+      - pattern: cryptography.fernet.Fernet(b"...")
+      - pattern: Crypto.Cipher.AES.new("...", ...)
+      - pattern: Crypto.Cipher.AES.new(b"...", ...)

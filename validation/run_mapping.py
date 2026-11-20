@@ -51,7 +51,7 @@ def execute(command: list[str], log: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", choices=["run-1", "run-2"], required=True)
+    parser.add_argument("--run", choices=["run-1", "run-2", "run-3"], required=True)
     args = parser.parse_args()
     destination = RESULTS / args.run
     # Refuse to overwrite either raw results or an earlier rule/sample snapshot.

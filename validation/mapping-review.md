@@ -1,10 +1,12 @@
 # Phase 3 — detection mapping review
 
-**Result: Pending Validation.** The first Semgrep run detected all seven
-vulnerable examples, but also flagged the clean environment-loaded key.
-The one permitted rule revision failed Semgrep's schema validation, so the
-**current `server/scan/semgrep_rules.yaml` is not a validated usable ruleset**.
-No third edit or scan attempt was made. No scanners were wired into the API.
+**Current result after the separately authorized fix: Pending Validation
+for CWE-321 detection.** The current rules file passes schema validation.
+Run 3 completed with **six vulnerable-case findings and zero clean-project
+findings** in Semgrep. The direct-literal CWE-321 rule did not match the
+unchanged fixture's literal assigned to a variable and then passed as a key.
+No further fix or scan attempt was made after run 3. No scanners were wired
+into the API.
 
 This document records actual results, including failures. An empty result
 array in a failed scan is **not** evidence of a clean project.
@@ -13,10 +15,11 @@ array in a failed scan is **not** evidence of a clean project.
 
 - Fixtures: `samples/vulnerable-project/` and `samples/clean-project/`.
   They were only read by scanners, never executed, imported, or installed.
-- Installed versions printed in both runs: Semgrep **1.186.0**, Bandit
+- Installed versions printed in all three runs: Semgrep **1.186.0**, Bandit
   **1.9.4**, Gitleaks **8.26.0**, OSV-Scanner **2.0.2**.
-- Raw scanner output, unmodified: `validation/test-results/run-1/` and
-  `validation/test-results/run-2/`. Each contains eight scanner JSON files,
+- Raw scanner output, unmodified: `validation/test-results/run-1/`,
+  `validation/test-results/run-2/`, and `validation/test-results/run-3/`.
+  Each contains eight scanner JSON files,
   logs, tool-version logs, the rule snapshot, sample snapshots, and a manifest.
 - Each `manifest.json` records the exact command, environment overrides,
   exit code, JSON SHA-256, duration, and peak RSS.
@@ -26,7 +29,7 @@ array in a failed scan is **not** evidence of a clean project.
 - Frontend, existing case/evidence/compliance files, and `server/main.py`
   were not changed. The samples' old `requests` version was **not installed**.
 
-## Runs and the one permitted adjustment
+## Runs and explicitly permitted adjustments
 
 ### Run 1 — initial rules
 
@@ -48,7 +51,7 @@ was never read by validation; this was a static-analysis false positive.
 Initial rule-file SHA-256:
 `3fa3304994ef5df1977915d8708e46451805d48c454dcb377c1799981ae2ffa0`.
 
-### Run 2 — the single revision
+### Run 2 — the original single permitted revision
 
 Only the CWE-321 rule was changed. No fixtures or other rules were adjusted.
 The revision attempted to replace broad literal tainting with a direct
@@ -75,17 +78,83 @@ The error span covers the revised rule, lines 55–79 of its rule snapshot.
 Its unsupported schema structure prevented the entire ruleset from scanning;
 the other six rules were not assessed in this run.
 
-Revised/current rule-file SHA-256:
+Run-2 rule-file SHA-256 (historical, no longer the current rules file):
 `7630d7f1eedc91366206f2a328a1a90175bce9b8e8c49ec2ac559d5555d1b231`.
 
-**No further rule or sample adjustment is included in Phase 3.** The initial
-successes below remain valid evidence for the archived initial rules only,
-not a claim that the current bundle works.
+The original pass stopped at this point. The user subsequently authorized
+**one additional fix to CWE-321 only**, followed by schema validation and
+a new run 3 on both unchanged projects.
 
-## Per-type mapping from actual successful scans
+### Run 3 — separately authorized CWE-321-only fix
 
-These tables use **run 1 for Semgrep**, since run 2 did not scan. Bandit,
-Gitleaks, and OSV results are the same in both runs. Paths below are relative
+The CWE-321 rule was replaced with six simple direct-literal patterns:
+string and bytes arguments to `AESGCM`, `Fernet`, and `Crypto.Cipher.AES.new`.
+No other rule or sample was changed. The runner's allowed run names were
+extended to include `run-3`; its scanner commands were not changed.
+
+Schema validation was executed **before** the project scans:
+
+```bash
+GIT_CEILING_DIRECTORIES=/home/runner/workspace/.pythonlibs \
+SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off \
+semgrep scan --validate --metrics=off --disable-version-check \
+  --config /home/runner/workspace/server/scan/semgrep_rules.yaml
+```
+
+Actual output, saved in `validation/test-results/run-3-rule-validation.log`:
+
+```text
+Configuration is valid - found 0 configuration error(s), and 7 rule(s).
+Semgrep rule-validation exit code: 0
+```
+
+Only after that passed, `python3 validation/run_mapping.py --run run-3`
+ran all four tools on both projects.
+
+| Tool | Vulnerable exit | Vulnerable outcome | Clean exit | Clean outcome |
+| --- | ---: | --- | ---: | --- |
+| Semgrep | 0 | **6 findings; CWE-321 missed** | 0 | **0 findings** |
+| Bandit | 1 | 5 findings, unchanged | 1 | 3 warnings, unchanged |
+| Gitleaks | 1 | 1 fake token finding, redacted | 0 | 0 findings |
+| OSV-Scanner | 1 | 10 advisory records for the old dependency | 0 | 0 findings |
+
+Both Semgrep JSON files have empty `errors` arrays. Their empty clean
+result is therefore a completed scan, unlike run 2's configuration error.
+
+Current/run-3 rule-file SHA-256:
+`af5384812b92ee7c158df7c8d20594885bf30068fd5ebe9a343d153481e698cc`.
+
+### Current Semgrep per-type mapping — run 3
+
+| Type | Actual emitted rule ID | CWE actually reported | Vulnerable file:line | DETECTED | TRIGGERED on clean |
+| --- | --- | --- | --- | --- | --- |
+| SQL injection | `server.scan.taqassi-sql-injection` | CWE-89 | `vulnerable-project/cases.py:10` | Yes | No |
+| XSS | `server.scan.taqassi-dom-xss` | CWE-79 | `vulnerable-project/welcome.js:4` | Yes | No |
+| OS command injection | `server.scan.taqassi-os-command-injection` | CWE-78 | `vulnerable-project/cases.py:14` | Yes | No |
+| Path traversal | `server.scan.taqassi-path-traversal` | CWE-22 | `vulnerable-project/cases.py:18` | Yes | No |
+| Code injection | `server.scan.taqassi-code-injection` | CWE-94 | `vulnerable-project/cases.py:22` | Yes | No |
+| Weak cryptography | `server.scan.taqassi-weak-cryptography` | CWE-327 | `vulnerable-project/cases.py:26` | Yes | No |
+| Hardcoded cryptographic key | — (configured rule did not match) | **Not supplied: no corresponding finding** | — | **No — Pending Validation** | No |
+
+The missed key assignment is at `vulnerable-project/cases.py:30`, followed
+by `AESGCM(key)` at line 31. Those locations come from the unchanged
+fixture, not a run-3 finding. The run-3 direct-literal patterns did not
+match that variable-based use. Schema validation alone does not prove
+that any alternate direct-literal branch detects a case: those branches
+were not separately tested and are **not claimed as detection-validated**.
+
+No rule-321 finding appeared on the generic API token or the clean
+environment-derived key. This does not compensate for the missed positive.
+
+The other six rule definitions were compared byte-for-byte against run 2,
+and every file in `samples/` was compared byte-for-byte against the run-2
+sample snapshot. Both unchanged-scope checks passed.
+
+## Historical per-type mapping — initial successful scans
+
+These tables preserve **run 1 for Semgrep**, since run 2 did not scan. Use
+the current run-3 table above for the current Semgrep rule. Bandit,
+Gitleaks, and OSV results are unchanged across all three runs. Paths below are relative
 to `samples/`; full absolute paths are present in the raw JSON.
 
 “No” means no corresponding finding was present in a completed scan, not
@@ -180,17 +249,17 @@ cipher pattern. Those alternatives are not claimed as empirically validated.
 | Gitleaks / 1, 2 | — for the cryptographic key | **No CWE field supplied** | — | — | No for the cryptographic key | No |
 | OSV / 1, 2 | — | Not supplied for this code case | — | — | No | No |
 
-The vulnerable assignment is at line 30; the Semgrep finding is on the
+The vulnerable assignment is at line 30; the initial Semgrep finding is on the
 cryptographic call's key argument at line 31. The invented generic API token
-was **not** reported by this rule in run 1. The revised rule failed schema
-validation, so neither direct literal keys nor literal-assignment handling
-in the current revision can be claimed to work. **Pending Validation**.
+was **not** reported by this rule in run 1. Run 2 failed schema validation.
+The current run-3 rule validates but misses this literal-assignment case;
+see the current table above. **Pending Validation**.
 
 ## Additional tool results: do not mis-map these to the seven code cases
 
 ### Gitleaks generic token
 
-Both runs emitted one `generic-api-key` finding at
+All three runs emitted one `generic-api-key` finding at
 `vulnerable-project/fake_token.py:3`. Its `Secret` is `REDACTED`, its `Match`
 contains `REDACTED`, and no CWE property exists in the emitted JSON.
 
@@ -200,7 +269,7 @@ cryptographic key. No real token was used.
 
 ### OSV dependency results
 
-Both vulnerable runs scanned `requests==2.19.1` from
+All three vulnerable runs scanned `requests==2.19.1` from
 `vulnerable-project/requirements.txt:2` and returned ten advisory records.
 The scanner supplies the manifest path but no source line; line 2 here was
 read from the fixture, **not supplied by OSV**.
@@ -222,7 +291,7 @@ CWE metadata above comes from `vulnerabilities[].database_specific.cwe_ids`.
 These dependency advisories do not prove detection of the seven source-code
 fixtures. Advisory records can overlap; ten records do not necessarily mean
 ten distinct vulnerabilities. The clean manifest `requests==2.34.2` produced
-no findings in either run. Dependency results reflect the live OSV database
+no findings in any run. Dependency results reflect the live OSV database
 at scan time and can change.
 
 ## Semgrep runtime and peak memory
@@ -237,13 +306,14 @@ startup, rule validation, and child-process work.
 | --- | --- | ---: | ---: |
 | Run 1 | Successful scan, seven findings | **7.348752 s** | **158,572 KiB ≈ 154.86 MiB** |
 | Run 2 | Configuration rejected; not a scan benchmark | **4.009554 s** | **159,940 KiB ≈ 156.19 MiB** |
+| Run 3 | Successful scan, six findings; CWE-321 missed | **7.511454 s** | **158,832 KiB ≈ 155.11 MiB** |
 
 These are one observation per revision, not a statistical benchmark.
 The first observation is not claimed to be a cold-cache measurement.
 
 ## Commands and privacy settings
 
-The runner refuses to overwrite either run directory. Each raw manifest
+The runner refuses to overwrite any existing run directory. Each raw manifest
 contains all exact absolute command lines. For example, run 1 used:
 
 ```bash
@@ -268,19 +338,20 @@ osv-scanner scan source \
 ```
 
 The clean commands substitute `clean-project` for `vulnerable-project`
-and `*-clean.json` for `*-vulnerable.json`. Run 2 substitutes `run-2` in
-the output locations, using the revised rules. No registry configuration
+and `*-clean.json` for `*-vulnerable.json`. Runs 2 and 3 substitute `run-2`
+or `run-3` in the output locations, using each run's rule revision.
+No registry configuration
 (`p/default` or otherwise) was used. No dependency from either fixture was
 installed. This phase did not repeat or claim packet-level privacy testing.
 
 ## Existing-application regression checks
 
-Actual output after both scanner runs:
+Actual regression output after run 3:
 
 ```text
 $ npm run build
 ✓ 51 modules transformed.
-✓ built in 568ms
+✓ built in 666ms
 
 $ npm test
 Test Files  11 passed (11)
@@ -289,20 +360,22 @@ Test Files  11 passed (11)
 $ python -m pytest server/tests
 collected 13 items
 server/tests/test_upload_security.py ............. [100%]
-13 passed, 1 warning in 2.98s
+13 passed, 1 warning in 2.82s
 ```
 
 The warning is the existing Starlette/httpx deprecation warning. Full
-command output is preserved in the three `regression-*.log` files under
-`validation/test-results/`.
+command output for this pass is preserved in the three
+`run-3-regression-*.log` files under `validation/test-results/`; the earlier
+`regression-*.log` files are also preserved unchanged.
 
 ## Remaining validation status
 
-- **Pending Validation:** current Semgrep bundle has a schema error and
-  cannot scan. Its six unchanged rules have positive archived run-1 evidence,
-  but the current combined configuration must not be treated as validated.
-- **Pending Validation:** a valid CWE-321 rule must detect the literal key
-  without triggering on the environment-derived key or generic API token.
+- **Validated on the exact fixtures in run 3:** the current rules file has
+  no schema errors; six Semgrep vulnerability types are detected with
+  zero clean-project findings.
+- **Pending Validation:** the current CWE-321 rule misses the unchanged
+  variable-assigned literal key. Its direct-literal alternatives have
+  passed schema validation only, not positive-case detection testing.
 - **Pending Validation:** Bandit CWE-78 clean triggers and its B102 CWE-78
   versus requested CWE-94 mapping need an explicit interpretation policy.
 - The remaining tools' absent findings and missing CWEs are recorded above,
