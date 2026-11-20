@@ -1,0 +1,3 @@
+# Replit Python dependency entry point; keep API and scanner dependencies separate.
+-r server/requirements.txt
+-r server/requirements-scan.txt
