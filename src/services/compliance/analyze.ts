@@ -44,6 +44,8 @@ const isComment = (line: string) => commentStart.test(line);
 const hasSources = (context: ScanContext) => context.sources.length > 0;
 const hasFiles = (context: ScanContext) => context.files.length > 0;
 const sourceHas = (context: ScanContext, pattern: RegExp) => context.sources.some((file) => pattern.test(file.content));
+const webImplementation = (context: ScanContext) => context.sources.some((file) => /\.(?:js|jsx|ts|tsx|py|php|java|html)$/i.test(file.path));
+const exposedSecret = /(?:\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^/@\s]+:[^/@\s]+@|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAIza[A-Za-z0-9_-]{35}\b|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----)/;
 function matches(files: ProjectSourceFile[], pattern: RegExp, predicate: (line: string) => boolean = () => true): Match[] {
   const output: Match[] = [];
   for (const file of files) {
@@ -95,7 +97,8 @@ const rules: Rule[] = [
     description: 'قد تُستخدم MD5 أو SHA-1 لتجزئة كلمات المرور.',
     fix: 'استخدم Argon2id أو bcrypt أو scrypt لإدارة كلمات المرور.',
     applies: hasSources,
-    find: (context) => matches(context.sources, /(?:createHash\s*\(\s*['"`](?:md5|sha-?1)|hashlib\.(?:md5|sha1)|MessageDigest\.getInstance\s*\(\s*['"`](?:MD5|SHA-?1)|\b(?:md5|sha1)\s*\([^)]*(?:password|passwd))/i),
+    find: (context) => matches(context.sources, /(?:createHash\s*\(\s*['"`](?:md5|sha-?1)|hashlib\.(?:md5|sha1)|MessageDigest\.getInstance\s*\(\s*['"`](?:MD5|SHA-?1)|\b(?:md5|sha1)\s*\()/i,
+      (line) => /(?:password|passwd|credential)/i.test(line)),
   },
   {
     id: 'IAM-002', controlId: '2-2', severity: 'critical',
@@ -113,7 +116,7 @@ const rules: Rule[] = [
       return lines.flatMap((line, index) => {
         if (isComment(line) || !/\b(?:setcookie|set_cookie|res\.cookie|cookie\s*[:=])/i.test(line)) return [];
         const optionWindow = lines.slice(index, index + 8).join(' ');
-        return /\bsecure\b/i.test(optionWindow) && /\bhttponly\b/i.test(optionWindow) && /\bsamesite\b/i.test(optionWindow)
+        return /\bsecure['"]?\s*[:=]\s*true\b/i.test(optionWindow) && /\bhttponly['"]?\s*[:=]\s*true\b/i.test(optionWindow) && /\bsamesite['"]?\s*[:=]\s*(?:['"](?:strict|lax|none)['"]|true\b)/i.test(optionWindow)
           ? [] : [{ file, lineNumber: index + 1, line }];
       });
     }),
@@ -123,7 +126,16 @@ const rules: Rule[] = [
     description: 'يظهر استخدام للجلسات دون إعداد واضح لانتهائها.',
     fix: 'اضبط مهلة انتهاء وخمول للجلسة، وأعد التحقق من الصلاحية.',
     applies: (context) => sourceHas(context, /\bsession\b/i),
-    find: (context) => matches(context.sources, /\bsession\b/i).filter(() => !/\b(?:session[_-]?(?:timeout|expiry|expiration|lifetime)|maxAge|cookie[_-]?age|idleTimeout|expires)\b/i.test(context.files.map((file) => file.content).join('\n'))).slice(0, 1),
+    find: (context) => context.files.some((file) => /\b(?:session[_-]?(?:timeout|expiry|expiration|lifetime)|maxAge|cookie[_-]?age|idleTimeout|expires)\b/i.test(file.content))
+      ? [] : matches(context.sources, /\bsession\b/i).slice(0, 1),
+  },
+  {
+    id: 'IAM-006', controlId: '2-2', severity: 'high',
+    description: 'قد يحفظ هذا السطر كلمة المرور الواردة دون تجزئة مخصصة.',
+    fix: 'استخدم Argon2id أو bcrypt أو scrypt قبل حفظ كلمة المرور.',
+    applies: (context) => sourceHas(context, /\b(?:password|passwd)\b/i),
+    find: (context) => matches(context.sources, /\b(?:save|create|insert|update)\s*\(.{0,150}\b(?:password|passwd)\s*[=:]\s*(?:req(?:uest)?\b|\$_(?:POST|REQUEST)\b)/i,
+      (line) => !/\b(?:bcrypt|argon2(?:id)?|scrypt|password_hash)\b/i.test(line)),
   },
   {
     id: 'IAM-005', controlId: '2-2', severity: 'high',
@@ -209,8 +221,7 @@ const rules: Rule[] = [
     fix: 'اهرب المخرجات حسب السياق وتجنب إدخال HTML غير موثوق مباشرة.',
     applies: hasSources,
     find: (context) => context.sources.flatMap((file) => lineMatchesWindow(file, /\b(?:innerHTML\s*=|document\.write\s*\(|dangerouslySetInnerHTML|\|\s*safe\b|echo\s+\$_(?:GET|POST|REQUEST))/i, 3, 3)
-      .filter((match) => /\b(?:request|req\.|params|query|body|userInput|form\.|getParameter|input)\b|\$_(?:GET|POST|REQUEST)/i.test(match.line))
-      .map((match) => ({ ...match, line: file.content.split(/\r?\n/)[match.lineNumber - 1] }))),
+      .filter((match) => /\b(?:request|req\.|params|query|body|userInput|form\.|getParameter|input)\b|\$_(?:GET|POST|REQUEST)/i.test(match.line))),
   },
   {
     id: 'WEB-003', controlId: '2-15', severity: 'high',
@@ -238,15 +249,16 @@ const rules: Rule[] = [
     id: 'WEB-005', controlId: '2-15', severity: 'medium',
     description: 'وضع التصحيح مفعّل صراحة.',
     fix: 'عطّل debug في الإنتاج وافصل إعدادات التطوير عن النشر.',
-    applies: hasFiles,
+    applies: (context) => webImplementation(context) || context.files.some((file) => /(?:AndroidManifest\.xml|(?:^|\/)\.env(?:\.|$))/i.test(file.path)),
     find: (context) => matches(context.files, /\b(?:debug\s*[:=]\s*True|app\.debug\s*=\s*true|android:debuggable\s*=\s*["']true["'])/i),
   },
   {
     id: 'WEB-006', controlId: '2-15', severity: 'medium',
     description: 'عُثر على نموذج HTML مع خادم دون ظهور حماية CSRF.',
     fix: 'أضف رمز CSRF متحققًا منه من الخادم أو حماية الإطار المكافئة.',
-    applies: (context) => sourceHas(context, /<form\b/i) && hasSources(context),
-    find: (context) => matches(context.files, /<form\b/i).filter(() => !/\b(?:csrf|xsrf|_token|csrfmiddlewaretoken)\b/i.test(context.files.map((file) => file.content).join('\n'))),
+    applies: (context) => sourceHas(context, /<form\b/i) && webImplementation(context),
+    find: (context) => context.files.some((file) => /\b(?:csrf|xsrf|_token|csrfmiddlewaretoken)\b/i.test(file.content))
+      ? [] : matches(context.files, /<form\b/i),
   },
   {
     id: 'DATA-001', controlId: '2-7-2-10', severity: 'critical',
@@ -254,7 +266,8 @@ const rules: Rule[] = [
     fix: 'أزل السر من المصدر ودوّره واستثنِ ملف البيئة من المستودع.',
     applies: hasFiles,
     find: (context) => {
-      const findings = matches(context.files, /(?:^|[^A-Za-z0-9])[A-Za-z0-9_-]*(?:password|passwd|pwd|api[_-]?key|token|secret|private[_-]?key)\s*[:=]/i, isCredential);
+      const findings = matches(context.files, exposedSecret);
+      findings.push(...matches(context.sources, /(?:^|[^A-Za-z0-9])[A-Za-z0-9_-]*(?:password|passwd|pwd|api[_-]?key|token|secret|private[_-]?key)\s*[:=]/i, isCredential));
       for (const file of context.files) {
         const name = file.path.split('/').at(-1) ?? '';
         if (!/^\.env(?:\.[a-z0-9_-]+)?$/i.test(name) || /\.(?:example|sample|template)$/i.test(name)) continue;
@@ -287,14 +300,15 @@ function scoreControl(controlId: ControlId, findings: ComplianceFinding[], conte
     ['package.json', 'requirements.txt', 'pubspec.yaml'].includes(file.path.split('/').at(-1)?.toLowerCase() ?? ''));
   const dependencyWeight = hasDependencyManifest ? weights.medium : 0;
   const applicableWeight = applicable.reduce((sum, rule) => sum + weights[rule.severity], dependencyWeight);
-  const passedWeight = applicable.reduce((sum, rule) => sum + (failed.has(rule.id) ? 0 : weights[rule.severity]), 0)
-    + (hasDependencyManifest && !failed.has('DEP-001') && !failed.has('DEP-002') ? dependencyWeight : 0);
+  const dependencyPassed = hasDependencyManifest && !failed.has('DEP-001') && !failed.has('DEP-002');
+  const passed = applicable.filter((rule) => !failed.has(rule.id));
+  const passedWeight = passed.reduce((sum, rule) => sum + weights[rule.severity], dependencyPassed ? dependencyWeight : 0);
   const score = applicableWeight ? Math.round((passedWeight / applicableWeight) * 100) : null;
   const applicableRules = applicable.length + (hasDependencyManifest ? 1 : 0);
   return {
     id: controlId, title: controlTitles[controlId], score,
     status: controlStatusForScore(score),
-    passedWeight, applicableWeight, applicableRules, passedRules: applicableRules - failed.size,
+    passedWeight, applicableWeight, applicableRules, passedRules: passed.length + (dependencyPassed ? 1 : 0),
   };
 }
 
@@ -322,7 +336,10 @@ export function analyzeProjectFiles(files: ProjectSourceFile[], projectName: str
         severity: rule.severity,
         filePath: match.file.path,
         lineNumber: match.lineNumber,
-        snippet: redact(match.line),
+        snippet: rule.id === 'IAM-002' && !/(?:^|\/)\.env(?:\.|$)/i.test(match.file.path)
+          ? (match.line.match(/([A-Za-z_][\w-]*)\s*[:=]/)?.[1] ?? 'بيانات اعتماد') + '=[محجوب]'
+          : /^(?:IAM-00[26]|CRYPTO-002|DATA-00[12])$/.test(rule.id) || exposedSecret.test(match.line) || /(?:^|\/)\.env(?:\.|$)/i.test(match.file.path)
+            ? '[حُجب المقتطف لحماية البيانات]' : redact(match.line),
         description: rule.description,
         fixSuggestion: rule.fix,
       });

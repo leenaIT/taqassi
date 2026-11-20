@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { ComplianceResult } from '../../services/compliance/types';
 
 const severityLabels = { critical: 'حرج', high: 'عالٍ', medium: 'متوسط', low: 'منخفض' };
+const statusLabels = { compliant: 'متوافق', partial: 'متوافق جزئيًا', noncompliant: 'غير متوافق', 'not-assessed': 'غير مقاس' };
 
 export default function ComplianceReport({ result }: { result: ComplianceResult }) {
   const gaugeStyle = { '--score': `${result.overallScore ?? 0}%` } as CSSProperties & { '--score': string };
@@ -28,6 +29,7 @@ export default function ComplianceReport({ result }: { result: ComplianceResult 
               <span className="control-number">{control.id}</span>
               <h4>{control.title}</h4>
               <strong>{control.score === null ? 'غير مقاس' : `${control.score}%`}</strong>
+              <span className="control-status" data-status={control.status}>{statusLabels[control.status]}</span>
               <small>{control.passedRules} من {control.applicableRules} اجتازت الفحص</small>
             </article>
           ))}

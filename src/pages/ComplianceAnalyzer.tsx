@@ -89,7 +89,7 @@ export default function ComplianceAnalyzer() {
 
   return (
     <main className="page-shell compliance-page" dir="rtl">
-      <header className="page-heading">
+      <header className="page-heading no-print">
         <span className="compliance-kicker">ECC-2:2024</span>
         <h1>فحص أمان الكود</h1>
         <p className="muted">ارفع مشروعًا مضغوطًا لمراجعة مؤشرات أمنية شائعة.</p>

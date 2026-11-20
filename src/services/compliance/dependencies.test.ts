@@ -11,7 +11,7 @@ describe('static package review', () => {
     const review = analyzeDependencies([
       { path: 'package.json', content: '{"dependencies":{"lodash":"4.17.20"}}' },
       { path: 'requirements.txt', content: 'requests==2.30.0\n' },
-      { path: 'pubspec.yaml', content: 'dependencies:\n  dio: ^5.4.2\n' },
+      { path: 'pubspec.yaml', content: 'dependencies:\n  dio_http2_adapter: ^2.7.1\n' },
     ]);
     expect(review.findings.map((finding) => finding.filePath)).toEqual(['package.json', 'requirements.txt', 'pubspec.yaml']);
     expect(review.review).toEqual({ verified: 3, vulnerable: 3, unpinned: 0, malformedManifests: 0 });
@@ -36,5 +36,10 @@ describe('static package review', () => {
     expect(comparePackageVersions('1.10.0', '1.9.9')).toBe(1);
     expect(comparePackageVersions('1.2.3', '1.2.3')).toBe(0);
     expect(comparePackageVersions('unknown', '1.0.0')).toBeUndefined();
+  });
+
+  it('uses branch-specific fixes instead of flagging already patched branches', () => {
+    const files = [{ path: 'package.json', content: '{"dependencies":{"qs":"6.9.7","glob":"11.0.0","fast-xml-parser":"4.0.0"}}' }];
+    expect(analyzeDependencies(files).findings.map((finding) => finding.snippet)).toEqual(['glob: 11.0.0']);
   });
 });

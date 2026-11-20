@@ -5,6 +5,7 @@ interface Advisory {
   name: string;
   ecosystem: 'npm' | 'python' | 'pub';
   fixedBelow: string;
+  affectedRanges?: { introduced: string; fixed: string }[];
   severity: ComplianceSeverity;
   advisory: string;
 }
@@ -31,12 +32,12 @@ function compareVersions(left: string, right: string): number | undefined {
   return 0;
 }
 
-function versionCouldBeAffected(spec: string, fixedBelow: string): boolean | undefined {
-  const lowerBound = spec.match(/\d+(?:\.\d+){0,3}(?:[+-][0-9A-Za-z.-]+)?/)?.[0];
+function affectedFix(spec: string, advisory: Advisory): string | undefined | null {
+  const lowerBound = spec.trim().match(/^(?:[~^]|>=?|==)?\s*v?(\d+(?:\.\d+){0,3}(?:[+-][0-9A-Za-z.-]+)?)(?=$|[\s,;])/)?.[1];
   if (!lowerBound) return undefined;
-  const comparison = compareVersions(lowerBound, fixedBelow);
-  if (comparison === undefined) return undefined;
-  return comparison < 0;
+  const ranges = advisory.affectedRanges ?? [{ introduced: '0', fixed: advisory.fixedBelow }];
+  return ranges.find(({ introduced, fixed }) =>
+    (compareVersions(lowerBound, introduced) ?? -1) >= 0 && (compareVersions(lowerBound, fixed) ?? 0) < 0)?.fixed ?? null;
 }
 
 function parseDependencies(file: ProjectSourceFile): Dependency[] {
@@ -96,23 +97,22 @@ export function analyzeDependencies(files: ProjectSourceFile[]): {
   for (const dependency of dependencies) {
     const advisory = advisoryList.find((entry) => entry.name.toLowerCase() === dependency.name && entry.ecosystem === dependency.ecosystem);
     if (!advisory) continue;
-    const affected = versionCouldBeAffected(dependency.spec, advisory.fixedBelow);
-    if (affected === undefined) {
+    const fixed = affectedFix(dependency.spec, advisory);
+    if (fixed === undefined) {
       unpinned += 1;
       continue;
     }
     verified += 1;
-    if (!affected) continue;
+    if (!fixed) continue;
     vulnerable += 1;
-    const sourceLine = dependency.file.content.split(/\r?\n/)[dependency.lineNumber - 1]?.trim() ?? `${dependency.name} ${dependency.spec}`;
     findings.push({
       controlId: '2-7-2-10',
       ruleId: 'DEP-001',
       severity: advisory.severity,
       filePath: dependency.file.path,
       lineNumber: dependency.lineNumber,
-      snippet: sourceLine,
-      description: `${dependency.name} قد يكون دون النسخة المعالجة ${advisory.fixedBelow}. المرجع: ${advisory.advisory}.`,
+      snippet: `${dependency.name}: ${dependency.spec.split(/[;\s]/, 1)[0]}`,
+      description: `${dependency.name} قد يتضمن نسخة متأثرة. الإصلاح لهذا النطاق: ${fixed}. المرجع: ${advisory.advisory}.`,
       fixSuggestion: `راجع فرع النسخة المتوافق وحدّث ${dependency.name} إلى إصدار مصحح. هذه قاعدة ثابتة ولا تتحقق من التبعيات العابرة.`,
     });
   }

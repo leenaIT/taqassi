@@ -9,6 +9,9 @@ const SOURCE_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.py', '.php', 
 const CONFIG_NAMES = new Set(['package.json', 'requirements.txt', 'pubspec.yaml', 'androidmanifest.xml']);
 const EXCLUDED_PARTS = new Set(['node_modules', 'vendor', '.git', 'dist', 'build', '.dart_tool', '.gradle']);
 type EntryWithSize = { _data?: { uncompressedSize?: number } };
+type StreamableEntry = JSZip.JSZipObject & {
+  internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+};
 function uncompressedSize(entry: JSZip.JSZipObject): number {
   return (entry as JSZip.JSZipObject & EntryWithSize)._data?.uncompressedSize ?? 0;
 }
@@ -34,7 +37,8 @@ export async function extractProjectArchive(
   if (data.byteLength > MAX_ZIP_BYTES) throw new Error('حجم ZIP يتجاوز الحد المسموح 50 ميغابايت.');
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(data, { checkCRC32: true, createFolders: false });
+    // JSZip's bulk CRC check inflates all entries before limits can be applied.
+    zip = await JSZip.loadAsync(data, { createFolders: false });
   } catch {
     throw new Error('تعذر قراءة الملف. تأكد أنه ZIP صالح وغير تالف.');
   }
@@ -44,14 +48,14 @@ export async function extractProjectArchive(
   if (!entries.length) throw new Error('الأرشيف لا يحتوي ملفات.');
   if (allEntries.some((entry) => {
     const original = normalizedPath(entry.unsafeOriginalName ?? entry.name);
-    return original.startsWith('/') || original.split('/').some((part) => part === '..');
+    return /^(?:\/|[a-z]:)/i.test(original) || original.split('/').some((part) => part === '..');
   })) throw new Error('الأرشيف يحتوي مسارًا غير آمن.');
   const supported = entries.filter((entry) => isSupportedProjectPath(entry.unsafeOriginalName ?? entry.name));
   let totalSize = 0;
   for (const entry of supported) {
     const size = uncompressedSize(entry);
-    totalSize += size;
     if (size > MAX_SOURCE_FILE_BYTES) continue;
+    totalSize += size;
     if (totalSize > MAX_UNCOMPRESSED_BYTES) throw new Error('الحجم المفكوك للأرشيف يتجاوز الحد المسموح.');
   }
   if (!supported.length) throw new Error('لم يُعثر على ملفات مصدر أو إعدادات مدعومة.');
@@ -63,7 +67,7 @@ export async function extractProjectArchive(
     if (size > MAX_SOURCE_FILE_BYTES) {
       skippedFileCount += 1;
     } else {
-      const content = await entry.async('string');
+      const content = await readText(entry);
       if (isBinaryLike(content)) {
         skippedFileCount += 1;
       } else if (!content.trim()) {
@@ -78,8 +82,29 @@ export async function extractProjectArchive(
   return { files, skippedFileCount };
 }
 
+function readText(entry: JSZip.JSZipObject): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stream = (entry as StreamableEntry).internalStream('uint8array');
+    const decoder = new TextDecoder();
+    let size = 0;
+    let text = '';
+    stream.on('data', (chunk) => {
+      size += chunk.byteLength;
+      if (size > MAX_SOURCE_FILE_BYTES || size > uncompressedSize(entry)) {
+        stream.pause();
+        reject(new Error('حجم ملف داخل الأرشيف غير صالح.'));
+        return;
+      }
+      text += decoder.decode(chunk, { stream: true });
+    }).on('error', () => reject(new Error('تعذر فك ملف داخل الأرشيف.'))).on('end', () => {
+      resolve(text + decoder.decode());
+    }).resume();
+  });
+}
+
 function isBinaryLike(content: string): boolean {
-  if (content.includes('\u0000')) return true;
+  if (content.includes('\u0000') || content.startsWith('%PDF-') || content.startsWith('PK\u0003\u0004')
+    || (content.startsWith('MZ') && content.charCodeAt(2) < 32)) return true;
   const controls = [...content].filter((character) => {
     const code = character.charCodeAt(0);
     return code < 9 || (code > 13 && code < 32);
