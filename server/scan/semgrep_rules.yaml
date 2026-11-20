@@ -1,0 +1,78 @@
+rules:
+  - id: taqassi-sql-injection
+    message: A concatenated query is passed to execute; use SQL parameters.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+    pattern: $CURSOR.execute($LEFT + $RIGHT, ...)
+
+  - id: taqassi-dom-xss
+    message: Avoid assigning dynamic content to innerHTML; use textContent.
+    severity: ERROR
+    languages: [javascript]
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting"
+    pattern: $ELEMENT.innerHTML = $VALUE
+
+  - id: taqassi-os-command-injection
+    message: os.system invokes a shell; use an argument list without a shell.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-78: OS Command Injection"
+    pattern: os.system(...)
+
+  - id: taqassi-path-traversal
+    message: Resolve and check path containment before reading a supplied filename.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-22: Path Traversal"
+    pattern: (pathlib.Path($BASE) / $FILENAME).read_text(...)
+
+  - id: taqassi-code-injection
+    message: exec executes Python code; parse data instead when code is not intended.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-94: Code Injection"
+    pattern: exec(...)
+
+  - id: taqassi-weak-cryptography
+    message: DES, ARC4, or ECB is unsuitable for protecting sensitive data.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    pattern-either:
+      - pattern: Crypto.Cipher.DES.new(...)
+      - pattern: Crypto.Cipher.ARC4.new(...)
+      - pattern: $CIPHER.new(..., $CIPHER.MODE_ECB, ...)
+      - pattern: $CIPHER.new(..., mode=$CIPHER.MODE_ECB, ...)
+      - pattern: cryptography.hazmat.primitives.ciphers.modes.ECB(...)
+
+  - id: taqassi-hardcoded-cryptographic-key
+    message: A literal is used as a cryptographic key; load a managed key instead.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-321: Use of Hard-coded Cryptographic Key"
+    patterns:
+      - pattern-either:
+          - pattern: cryptography.hazmat.primitives.ciphers.aead.AESGCM($KEY)
+          - pattern: cryptography.fernet.Fernet($KEY)
+          - pattern: Crypto.Cipher.$CIPHER.new($KEY, ...)
+          - pattern: cryptography.hazmat.primitives.ciphers.algorithms.$ALGORITHM($KEY)
+      - pattern-either:
+          - metavariable-regex:
+              metavariable: $KEY
+              regex: '^(?:[bBrRuU]{0,2})?["'']'
+          - patterns:
+              - pattern-inside: |
+                  $KEY = $LITERAL
+                  ...
+              - metavariable-regex:
+                  metavariable: $LITERAL
+                  regex: '^(?:[bBrRuU]{0,2})?["'']'
+      - focus-metavariable: $KEY

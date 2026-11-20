@@ -1,0 +1,2 @@
+# Deliberately old dependency for metadata scanning only. DO NOT INSTALL.
+requests==2.19.1

@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Raw scanner validation artifacts are retained locally, not checked in.
+/validation/test-results/

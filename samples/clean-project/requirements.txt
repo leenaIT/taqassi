@@ -1,0 +1,2 @@
+# Patched dependency counterpart; scanned as metadata, never installed here.
+requests==2.34.2
