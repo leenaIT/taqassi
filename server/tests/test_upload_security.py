@@ -35,11 +35,11 @@ def test_valid_zip_returns_relative_file_list():
     response = upload(make_zip(("logs/access.log", b"example"), ("notes.txt", b"notes")))
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "fileCount": 2,
-        "files": ["logs/access.log", "notes.txt"],
-    }
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["fileCount"] == 2
+    assert body["files"] == ["logs/access.log", "notes.txt"]
+    assert set(body["tools"]) == {"semgrep", "bandit", "gitleaks", "osv"}
 
 
 @pytest.mark.parametrize("member_name", ["../outside.txt", "folder/../../outside.txt"])

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import shutil
 import stat
@@ -9,6 +10,8 @@ import zlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+
+from server.scan.runner import run_scanners
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
@@ -133,8 +136,11 @@ async def scan(file: UploadFile = File(...)) -> dict[str, object]:
             raise HTTPException(status_code=400, detail="The uploaded file is not a valid ZIP.")
 
         try:
+            extracted_root = temp_dir / "source"
+            extracted_root.mkdir()
+            scanner_output_dir = temp_dir / "scanner-output"
             with zipfile.ZipFile(io.BytesIO(contents)) as archive:
-                extracted_files = extract_archive(archive, temp_dir)
+                extracted_files = extract_archive(archive, extracted_root)
         except HTTPException:
             raise
         except (
@@ -147,10 +153,14 @@ async def scan(file: UploadFile = File(...)) -> dict[str, object]:
         ):
             raise HTTPException(status_code=400, detail="The ZIP is invalid or unreadable.")
 
+        scan_result = await asyncio.to_thread(
+            run_scanners, extracted_root, scanner_output_dir
+        )
         return {
             "status": "ok",
             "fileCount": len(extracted_files),
             "files": extracted_files,
+            **scan_result,
         }
     finally:
         try:
