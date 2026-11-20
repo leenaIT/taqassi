@@ -9,7 +9,8 @@ This imported project uses React, TypeScript, Tailwind CSS, and Vite. Keep its e
 - Routes use hash navigation, such as `/#/intake`, `/#/results`, and `/#/report`.
 - Run `npm run build` for the TypeScript check and production build.
 - Run `npm run lint` for ESLint.
+- Run `npm test` for the automated tests.
 
 ## Current limitations
 
-No API keys, database, or external services are needed to run the current frontend. The analysis service in `src/services/analyzeCase.ts` is an imported stub: it produces sample findings and a fixed hash, not real evidence analysis. Do not treat its results as verified forensic findings.
+No API keys, database, or external services are needed to run the current frontend. Files are processed locally in the browser. The analysis service performs SHA-256 hashing, limited file-signature and image-metadata checks, Apache log parsing, and pattern-based static Python checks. Findings are indicators for review, not proof of compromise, file authenticity, or legal admissibility. Demo mode uses bundled training files.
