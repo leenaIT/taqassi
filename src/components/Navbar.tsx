@@ -19,7 +19,10 @@ export default function Navbar() {
         <Mark />
         <span className="brand-name">تقصّي</span><span className="brand-latin" lang="en">TAQASSI</span>
       </Link>
-      {pathname !== '/' && <Link to="/" className="nav-link">الرئيسية</Link>}
+      <div className="nav-links">
+        {pathname !== '/' && <Link to="/" className="nav-link">الرئيسية</Link>}
+        <Link to="/compliance" className="nav-link">محلّل ECC</Link>
+      </div>
     </nav>
   );
 }

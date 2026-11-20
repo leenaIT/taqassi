@@ -21,6 +21,7 @@ export default function Landing() {
         <div className="hero-actions">
           {stage ? <button type="button" className="button button-primary" disabled>ابدأ التحليل <span aria-hidden="true">←</span></button>
             : <Link to="/intake" className="button button-primary">ابدأ التحليل <span aria-hidden="true">←</span></Link>}
+          <Link to="/compliance" className="button button-secondary">فحص أمان الكود</Link>
           <DemoButton onProgress={setStage} />
         </div>
         <p className="hero-privacy">

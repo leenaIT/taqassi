@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import Navbar from './components/Navbar';
 import { CaseProvider } from './context/CaseContext';
 import Intake from './pages/Intake';
+import ComplianceAnalyzer from './pages/ComplianceAnalyzer';
 import Landing from './pages/Landing';
 import Report from './pages/Report';
 import Results from './pages/Results';
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/intake" element={<Intake />} />
           <Route path="/results" element={<Results />} />
           <Route path="/report" element={<Report />} />
+          <Route path="/compliance" element={<ComplianceAnalyzer />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </HashRouter>
