@@ -73,3 +73,18 @@ export default defineConfig([
 ])
 
 ```
+
+## Scan API backend
+
+The separate FastAPI backend accepts ZIP uploads and safely lists extracted file paths; it does not run uploaded files or scan their contents yet.
+
+```bash
+python -m pip install -r server/requirements.txt
+python -m uvicorn server.main:app --host 0.0.0.0 --port 8000
+```
+
+The health endpoint is `/api/health`; ZIP uploads are accepted at `/api/scan` using the multipart field `file`. Run the backend security tests with:
+
+```bash
+python -m pytest server/tests
+```
