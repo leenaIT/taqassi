@@ -207,7 +207,16 @@ and may change on later runs.
   killed the native `semgrep-core` rule-validation subprocess. Such blocks
   can also affect local IPC. The successful normal local-rule run is
   verified; zero outbound packets and a fully offline runtime are **not**
-  claimed here.
+  claimed by that Phase 2 experiment.
+- **Follow-up verification (2026-11-20):** the pinned Community Edition now
+  completes the synthetic local-rule scan with IPv4/IPv6 socket creation
+  denied and Unix IPC preserved. Process-tree tracing observed no IP
+  connection, DNS query, or source upload. Killing `io_uring_setup` alone
+  reproduces the native rule-validation failure; returning `EPERM` allows
+  fallback and a successful scan. See
+  [the detailed locality report](semgrep-locality.md) for exact destinations,
+  controls, runtime isolation, reproducible commands, and limits. This is
+  not a blanket claim about other rules, modes, versions, or deployments.
 
 ### OSV-Scanner
 
