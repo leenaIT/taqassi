@@ -110,6 +110,23 @@ describe('Apache log detection rules', () => {
     expect(finding?.interpretation).toContain('200 في السطر 2');
   });
 
+  it('keeps dashboard responses at medium and notes a 200 may be legitimate admin access', () => {
+    const paths = ['/admin', '/admin/users', '/administrator', '/wp-admin', '/phpmyadmin'];
+    const requests = paths.map((path, index) => line(index, 200, '203.0.113.16', path)).join('\n');
+    const findings = analyzeLog(requests, 'ev-admin-200').filter((finding) => finding.ruleId === 'LOG-002');
+    expect(findings).toHaveLength(paths.length);
+    expect(findings.every((finding) => finding.severity === 'medium')).toBe(true);
+    expect(findings.every((finding) => finding.interpretation.includes('قد يكون ذلك دخول مدير شرعي'))).toBe(true);
+  });
+
+  it('keeps successful responses to sensitive files at high severity', () => {
+    const paths = ['/.env', '/.env.local', '/.git', '/.git/config', '/backup.zip', '/export.sql', '/archive.bak'];
+    const requests = paths.map((path, index) => line(index, 200, '203.0.113.17', path)).join('\n');
+    const findings = analyzeLog(requests, 'ev-sensitive-files-200').filter((finding) => finding.ruleId === 'LOG-002');
+    expect(findings).toHaveLength(paths.length);
+    expect(findings.every((finding) => finding.severity === 'high')).toBe(true);
+  });
+
   it('reports the observed error-rate numerator and denominator', () => {
     const requests = [
       ...Array.from({ length: 5 }, (_, index) => line(index, 404, '203.0.113.7', '/.env')),

@@ -5,6 +5,7 @@ import { parseApacheLog, type LogEntry } from './logParser';
 
 const LOGIN_PATH = /^\/(?:api\/)?(?:login|signin|auth)(?:\/|$)/i;
 const SENSITIVE_DIRECTORY_PATHS = ['/.git', '/admin', '/administrator', '/wp-admin', '/phpmyadmin'];
+const ADMIN_PANEL_PATHS = ['/admin', '/administrator', '/wp-admin', '/phpmyadmin'];
 const TEN_MINUTES_MS = 10 * 60_000;
 const INJECTION_PATTERNS = [
   { type: 'SQLi', pattern: /'\s*or\s*1\s*=\s*1(?:\b|$)|'\s*or\s*'1'\s*=\s*'1(?:\b|$)|\bunion\s+select\b|\bsleep\s*\(/i },
@@ -27,6 +28,11 @@ function isSensitivePath(target: string): boolean {
   if (/^\/\.env(?:\.[^/]*)?(?:\/|$)/i.test(path)) return true;
   if (path === '/backup.zip' || /\.(?:sql|bak)$/i.test(path)) return true;
   return SENSITIVE_DIRECTORY_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+function isAdminPanelPath(target: string): boolean {
+  const path = pathname(target).toLowerCase();
+  return ADMIN_PANEL_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
 function safelyDecodeTarget(target: string): string {
@@ -100,9 +106,12 @@ export function analyzeLog(text: string, evidenceId: string): Finding[] {
   for (const { ip, path, entries } of sensitivePaths.values()) {
     const lines = entries.map((entry) => entry.lineNumber);
     const successfulResponse = entries.find((entry) => entry.status === 200);
-    const severity: Finding['severity'] = successfulResponse ? 'high' : 'medium';
+    const isAdminPanel = isAdminPanelPath(path);
+    const severity: Finding['severity'] = successfulResponse && !isAdminPanel ? 'high' : 'medium';
     const responseNote = successfulResponse
-      ? `أعاد الخادم 200 في السطر ${successfulResponse.lineNumber}.`
+      ? isAdminPanel
+        ? `أعاد الخادم 200 في السطر ${successfulResponse.lineNumber}؛ وقد يكون ذلك دخول مدير شرعي.`
+        : `أعاد الخادم 200 في السطر ${successfulResponse.lineNumber}.`
       : 'لم يُسجل رد 200 ضمن هذه المجموعة.';
     findings.push(
       finding(
