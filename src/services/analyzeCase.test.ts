@@ -99,7 +99,7 @@ describe('case analysis integration', () => {
     });
     expect(demo.isDemo).toBe(true);
     expect(demo.evidence.map((item) => item.filename)).toEqual([
-      'training-photo.png', 'training-access.log', 'training-code.zip',
+      'evidence-photo-exif.png', 'web-attack-scenario.log', 'vulnerable-project-sample.zip',
     ]);
     expect(demo.findings).toEqual([]);
     expect(demo.analysisRuns).toEqual([]);

@@ -6,7 +6,7 @@ const features = [
   ['إدارة القضايا', 'أنشئ قضية جديدة، وأضف بيانات المحقق والملفات المرتبطة بها، وتابع الأدلة والنتائج في مكان واحد.'],
   ['فحص الملفات', 'تعرّف على نوع الملف الحقيقي، واحسب بصمته الرقمية SHA-256 للمساعدة في التحقق من سلامته.'],
   ['تحليل الصور', 'استخرج البيانات الوصفية EXIF، مثل تاريخ الالتقاط ونوع الكاميرا والموقع الجغرافي إذا كانت متوفرة.'],
-  ['تحليل السجلات', 'راجع السجلات الأمنية وحدد مؤشرات مثل محاولات تسجيل الدخول المتكررة والمسارات الحساسة والأخطاء غير المعتادة.'],
+  ['تحليل السجلات', 'حلّل سجلات Apache واكتشف تخمين كلمات المرور، والدخول الناجح بعده، وطلبات المسارات الحساسة، وأنماط الحقن، ومعدلات الأخطاء غير المعتادة.'],
   ['تحليل أمان الأكواد', 'شغّل فحص Semgrep وGitleaks يدويًا، وراجع مؤشرات الكود ومواقعها وأسبابها وربط النتائج المتاح بضوابط NCA.'],
   ['توثيق الأدلة', 'نظّم معلومات الأدلة والإجراءات المرتبطة بها في سجل يساعد على تتبع ما حدث خلال التحقيق.'],
   ['تنظيم النتائج', 'استعرض الملاحظات الأمنية المرتبطة بكل دليل، مع توضيح موقع المشكلة وتفاصيلها.'],
@@ -36,7 +36,7 @@ const featureIcons = [
 function PreviewContent({ selected }: { selected: number }) {
   if (selected === 1) {
     return <>
-      <div className="preview-frame-head"><span>مؤشرات الملف</span><span>training-access.log</span></div>
+      <div className="preview-frame-head"><span>مؤشرات الملف</span><span>web-attack-scenario.log</span></div>
       <div className="preview-record">
         <strong>دخول ناجح بعد محاولات فاشلة <span className="mini-tag">مرتفع</span></strong>
         <p>بعد 5 محاولات فاشلة على /login، رُصد دخول 302 ثم طلب GET /account أعاد 200.</p>
@@ -66,7 +66,7 @@ function PreviewContent({ selected }: { selected: number }) {
     <div className="preview-frame-head"><span>الأدلة المضافة</span><span>CASE / DEMO</span></div>
     <div className="preview-record">
       <strong>ملفات القضية <span className="mini-tag">جاهزة للتحليل</span></strong>
-      <p><bdi dir="ltr">training-photo.png</bdi> · <bdi dir="ltr">training-access.log</bdi> · <bdi dir="ltr">training-code.zip</bdi></p>
+      <p><bdi dir="ltr">evidence-photo-exif.png</bdi> · <bdi dir="ltr">web-attack-scenario.log</bdi> · <bdi dir="ltr">vulnerable-project-sample.zip</bdi></p>
       <div className="preview-lines">
           <div><span className="hit">203.0.113.45</span> POST /login 401</div>
           <div><span className="hit">203.0.113.45</span> POST /login 401</div>

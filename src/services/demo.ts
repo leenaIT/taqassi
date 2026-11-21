@@ -26,7 +26,7 @@ const apacheLog = `10.0.5.21 - - [18/Nov/2026:09:00:00 +0300] "GET / HTTP/1.1" 2
 async function demoImageFile(): Promise<File> {
   const response = await fetch(demoImageUrl);
   if (!response.ok) throw new Error('تعذر تحميل صورة الديمو.');
-  return new File([await response.blob()], 'training-photo.png', { type: 'image/png' });
+  return new File([await response.blob()], 'evidence-photo-exif.png', { type: 'image/png' });
 }
 
 async function demoCodeArchive(): Promise<File> {
@@ -36,14 +36,14 @@ async function demoCodeArchive(): Promise<File> {
   archive.file('requirements.txt', requirementsSource);
   archive.file('welcome.js', welcomeSource);
   const blob = await archive.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-  return new File([blob], 'training-code.zip', { type: 'application/zip' });
+  return new File([blob], 'vulnerable-project-sample.zip', { type: 'application/zip' });
 }
 
 export async function createDemoFiles(): Promise<File[]> {
   const [image, codeArchive] = await Promise.all([demoImageFile(), demoCodeArchive()]);
   return [
     image,
-    new File([apacheLog], 'training-access.log', { type: 'text/plain' }),
+    new File([apacheLog], 'web-attack-scenario.log', { type: 'text/plain' }),
     codeArchive,
   ];
 }

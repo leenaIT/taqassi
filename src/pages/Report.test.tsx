@@ -225,7 +225,7 @@ describe('digital evidence report', () => {
     const result = caseResult();
     result.codeSecurityScans = [{
       evidenceId: 'ev-code',
-      filename: 'training-code.zip',
+      filename: 'vulnerable-project-sample.zip',
       status: 'completed',
       scannedAt: '2026-11-21T10:02:00.000Z',
       result: {
