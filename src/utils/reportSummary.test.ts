@@ -27,28 +27,58 @@ describe('report summary', () => {
   it('groups findings by source IP, removes duplicate behaviors, and sorts by severity then count', () => {
     const findings = [
       finding({ id: '1', title: 'طلب إلى مسار حساس: /.env' }),
-      finding({ id: '2', title: 'طلب إلى مسار حساس: /.env', severity: 'high' }),
-      finding({ id: '3', evidence: { sourceIp: '203.0.113.9' }, severity: 'high', title: 'دخول ناجح' }),
-      finding({ id: '4', evidence: { sourceIp: '203.0.113.9' }, severity: 'medium', title: 'نمط حقن' }),
-      finding({ id: '5', evidence: { sourceIp: '203.0.113.9' }, severity: 'medium', title: 'نمط حقن آخر' }),
-      finding({ id: '6', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
-      finding({ id: '7', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
-      finding({ id: '8', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
-      finding({ id: '9', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
+      finding({ id: '2', title: 'طلب إلى مسار حساس: /admin', severity: 'high' }),
+      finding({ id: '2a', title: 'طلب إلى مسار حساس: /.git', severity: 'medium' }),
+      finding({ id: '2b', title: 'طلب إلى مسار حساس: /backup.zip', severity: 'medium' }),
+      finding({
+        id: 'ev-LOG-004-4-login-57',
+        ruleId: 'LOG-004',
+        evidence: { sourceIp: '203.0.113.9' },
+        severity: 'high',
+        title: 'دخول ناجح',
+      }),
+      finding({
+        id: 'ev-LOG-005-5-SQLi',
+        ruleId: 'LOG-005',
+        evidence: { sourceIp: '203.0.113.9' },
+        severity: 'medium',
+        title: 'نمط حقن في الرابط',
+        interpretation: 'رُصد نمط SQLi في الطلب.',
+      }),
+      finding({
+        id: 'ev-LOG-005-6-Path%20traversal',
+        ruleId: 'LOG-005',
+        evidence: { sourceIp: '203.0.113.9' },
+        severity: 'medium',
+        title: 'نمط حقن في الرابط',
+        interpretation: 'رُصد نمط Path traversal في الطلب.',
+      }),
+      finding({
+        id: 'ev-LOG-005-7-XSS',
+        ruleId: 'LOG-005',
+        evidence: { sourceIp: '203.0.113.9' },
+        severity: 'medium',
+        title: 'نمط حقن في الرابط',
+        interpretation: 'رُصد نمط XSS في الطلب.',
+      }),
+      finding({ id: '6', ruleId: 'LOG-003', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
+      finding({ id: '7', ruleId: 'LOG-003', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
+      finding({ id: '8', ruleId: 'LOG-003', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
+      finding({ id: '9', ruleId: 'LOG-003', evidence: { sourceIp: '203.0.113.10' }, severity: 'medium', title: 'مؤشر متوسط' }),
     ];
 
     expect(groupSuspiciousSources(findings)).toEqual([
       {
-        sourceIp: '203.0.113.9',
-        behaviors: ['دخول ناجح', 'نمط حقن', 'نمط حقن آخر'],
+        sourceIp: '203.0.113.8',
+        behaviors: ['مسارات حساسة (4)'],
         severity: 'high',
-        findingCount: 3,
+        findingCount: 4,
       },
       {
-        sourceIp: '203.0.113.8',
-        behaviors: ['طلب إلى مسار حساس: /.env'],
+        sourceIp: '203.0.113.9',
+        behaviors: ['دخول ناجح', 'نمط حقن (أنواع: SQLi، Path traversal…)'],
         severity: 'high',
-        findingCount: 2,
+        findingCount: 4,
       },
       {
         sourceIp: '203.0.113.10',
@@ -112,13 +142,14 @@ describe('report summary', () => {
   it('detects the actual successful-login line in LOG-004 findings', () => {
     const findings = [
       finding({
+        id: 'ev-1-LOG-004-1-login-113',
         ruleId: 'LOG-004',
-        interpretation: 'سطر الدخول الناجح 113 وسطر الطلب اللاحق 114.',
+        interpretation: 'صياغة جديدة لا تتضمن رقم السطر.',
       }),
       finding({
-        id: 'second',
+        id: 'second-LOG-004-2-login-207',
         ruleId: 'LOG-004',
-        interpretation: 'سطر الدخول الناجح 207 وسطر الطلب اللاحق 208.',
+        interpretation: 'تفسير مختلف تمامًا.',
       }),
       finding({ id: 'other-rule', ruleId: 'LOG-001', interpretation: 'سطر الدخول الناجح 999.' }),
     ];

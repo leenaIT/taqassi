@@ -82,6 +82,12 @@ function finding(
   };
 }
 
+export function getSuccessfulLoginLine(finding: Finding): number | null {
+  if (finding.ruleId !== 'LOG-004') return null;
+  const match = /(?:^|-)login-(\d+)$/.exec(finding.id);
+  return match ? Number(match[1]) : null;
+}
+
 export function analyzeLog(text: string, evidenceId: string): Finding[] {
   const parsed = parseApacheLog(text);
   const findings: Finding[] = [];

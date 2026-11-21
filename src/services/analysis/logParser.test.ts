@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseApacheLog } from './logParser';
-import { analyzeLog } from './logRules';
+import { analyzeLog, getSuccessfulLoginLine } from './logRules';
 
 function line(second: number, status = 401, ip = '198.51.100.24', path = '/login') {
   const minute = Math.floor(second / 60);
@@ -172,6 +172,10 @@ describe('Apache log detection rules', () => {
       },
     });
     expect(finding?.interpretation).toContain('سطر الدخول الناجح 4');
+    expect(finding && getSuccessfulLoginLine({
+      ...finding,
+      interpretation: 'تغيرت صياغة التفسير بالكامل.',
+    })).toBe(4);
   });
 
   it('does not flag the login chain without a later successful non-login request', () => {

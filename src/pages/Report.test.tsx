@@ -142,6 +142,7 @@ describe('digital evidence report', () => {
     expect(html).toContain('ملاحظة مرتبطة بالقضية.');
     expect(html).toContain('لا يثبت التقرير وقوع اختراق أو هوية فاعل');
     expect(html).toContain('حفظ التقرير PDF');
+    expect(html).not.toMatch(/[٠-٩]/);
   });
 
   it('only includes limitations for file types present in the case', () => {

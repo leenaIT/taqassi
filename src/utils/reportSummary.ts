@@ -1,4 +1,5 @@
 import type { Evidence, EvidenceKind, Finding, Severity } from '../types/analysis';
+import { getSuccessfulLoginLine } from '../services/analysis/logRules';
 
 const severityRank: Record<Severity, number> = { high: 3, medium: 2, low: 1 };
 const limitationKinds: Array<{ kind: EvidenceKind; pattern: RegExp }> = [
@@ -54,22 +55,85 @@ function recommendationTitle(finding: Finding): string {
   return finding.ruleId === 'LOG-002' ? finding.title.split(':', 1)[0].trim() : finding.title;
 }
 
+type BehaviorKind = 'sensitive-paths' | 'injection-types' | 'title';
+interface BehaviorBucket {
+  kind: BehaviorKind;
+  values: Set<string>;
+}
+
+interface SourceAccumulator {
+  sourceIp: string;
+  severity: Severity;
+  findingCount: number;
+  firstIndex: number;
+  behaviorOrder: string[];
+  behaviorBuckets: Map<string, BehaviorBucket>;
+}
+
+function addBehavior(source: SourceAccumulator, key: string, kind: BehaviorKind, value: string): void {
+  let bucket = source.behaviorBuckets.get(key);
+  if (!bucket) {
+    bucket = { kind, values: new Set() };
+    source.behaviorBuckets.set(key, bucket);
+    source.behaviorOrder.push(key);
+  }
+  bucket.values.add(value);
+}
+
+function sensitivePath(title: string): string {
+  const separator = title.indexOf(':');
+  return separator < 0 ? title : title.slice(separator + 1).trim();
+}
+
+function injectionType(finding: Finding): string {
+  const encodedType = /-LOG-005-\d+-(.+)$/.exec(finding.id)?.[1];
+  if (encodedType) {
+    try {
+      return decodeURIComponent(encodedType);
+    } catch {
+      return encodedType;
+    }
+  }
+  return /رُصد\s+نمط\s+(.+?)\s+في\s+/u.exec(finding.interpretation)?.[1] ?? 'غير محدد';
+}
+
+function sourceBehaviors(source: SourceAccumulator): string[] {
+  return source.behaviorOrder.flatMap((key) => {
+    const bucket = source.behaviorBuckets.get(key);
+    if (!bucket) return [];
+    const values = [...bucket.values];
+    if (bucket.kind === 'sensitive-paths') return [`مسارات حساسة (${values.length})`];
+    if (bucket.kind === 'injection-types') {
+      const visibleTypes = values.slice(0, 2).join('، ');
+      return [`نمط حقن (أنواع: ${visibleTypes}${values.length > 2 ? '…' : ''})`];
+    }
+    return values.slice(0, 1);
+  });
+}
+
 export function groupSuspiciousSources(findings: Finding[]): SuspiciousSourceSummary[] {
-  const grouped = new Map<string, SuspiciousSourceSummary & { firstIndex: number }>();
+  const grouped = new Map<string, SourceAccumulator>();
   findings.forEach((finding, index) => {
     const sourceIp = finding.evidence.sourceIp;
     if (!sourceIp) return;
     const source = grouped.get(sourceIp) ?? {
       sourceIp,
-      behaviors: [],
       severity: finding.severity,
       findingCount: 0,
       firstIndex: index,
+      behaviorOrder: [],
+      behaviorBuckets: new Map<string, BehaviorBucket>(),
     };
     source.findingCount += 1;
     if (severityRank[finding.severity] > severityRank[source.severity]) source.severity = finding.severity;
-    const behavior = shortBehavior(finding.title);
-    if (!source.behaviors.includes(behavior)) source.behaviors.push(behavior);
+    if (finding.ruleId === 'LOG-002') {
+      addBehavior(source, 'LOG-002', 'sensitive-paths', sensitivePath(finding.title));
+    } else if (finding.ruleId === 'LOG-005') {
+      addBehavior(source, 'LOG-005', 'injection-types', injectionType(finding));
+    } else {
+      const behavior = shortBehavior(finding.title);
+      addBehavior(source, `title:${behavior}`, 'title', behavior);
+    }
     grouped.set(sourceIp, source);
   });
 
@@ -78,8 +142,11 @@ export function groupSuspiciousSources(findings: Finding[]): SuspiciousSourceSum
       severityRank[right.severity] - severityRank[left.severity]
       || right.findingCount - left.findingCount
       || left.firstIndex - right.firstIndex)
-    .map(({ sourceIp, behaviors, severity, findingCount }) => ({
-      sourceIp, behaviors, severity, findingCount,
+    .map((source) => ({
+      sourceIp: source.sourceIp,
+      behaviors: sourceBehaviors(source),
+      severity: source.severity,
+      findingCount: source.findingCount,
     }));
 }
 
@@ -114,9 +181,8 @@ export function summarizeRecommendations(findings: Finding[]): RecommendationSum
 export function getSuccessfulLoginLines(findings: Finding[]): number[] {
   const lines = findings
     .filter((finding) => finding.ruleId === 'LOG-004')
-    .map((finding) => /سطر الدخول الناجح\s+(\d+)/.exec(finding.interpretation)?.[1])
-    .filter((line): line is string => line !== undefined)
-    .map(Number);
+    .map(getSuccessfulLoginLine)
+    .filter((line): line is number => line !== null);
   return [...new Set(lines)];
 }
 

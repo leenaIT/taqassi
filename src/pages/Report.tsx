@@ -13,7 +13,7 @@ import { buildReportSummary } from '../utils/reportSummary';
 import type { Evidence, HashSnapshot } from '../types/analysis';
 
 function formatNumber(value: number): string {
-  return value.toLocaleString('ar');
+  return value.toLocaleString('en-US');
 }
 
 function formatLines(lines?: number[]): string {
@@ -32,7 +32,7 @@ function ReportHash({ label, snapshot }: { label: string; snapshot?: HashSnapsho
         {snapshot ? (
           <>
             <code dir="ltr">{snapshot.sha256}</code>
-            <time dateTime={snapshot.calculatedAt}>{new Date(snapshot.calculatedAt).toLocaleString('ar')}</time>
+            <time dateTime={snapshot.calculatedAt}>{new Date(snapshot.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
           </>
         ) : 'غير متاح'}
       </dd>
@@ -201,7 +201,7 @@ export default function Report() {
             <div><dt>المحلل</dt><dd><bdi>{caseResult.analystName || 'غير محدد'}</bdi></dd></div>
             <div>
               <dt>تاريخ الإنشاء</dt>
-              <dd><time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar')}</time></dd>
+              <dd><time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd>
             </div>
           </dl>
         </header>
