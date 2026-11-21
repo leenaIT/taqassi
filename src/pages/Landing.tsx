@@ -137,33 +137,6 @@ export default function Landing() {
             </div>
             <div className="hero-note">منهج واضح من إضافة الدليل إلى التقرير</div>
           </div>
-          <div data-reveal>
-            <div className="workspace-art" role="group" aria-label="معاينة توضيحية لواجهة تقصّي، بمحتوى تدريبي اصطناعي">
-              <div className="workspace-window">
-                <div className="window-top">
-                  <span className="window-brand"><bdi className="mono">TAQASSI</bdi> · مساحة التحقيق</span>
-                  <span className="window-tools" aria-hidden="true"><i /><i /><i /></span>
-                </div>
-                <div className="workspace-body">
-                  <div className="workspace-content">
-                    <div className="workspace-heading"><div><small>DEMO-001 · بيانات تدريبية اصطناعية</small><h3>إضافة الأدلة</h3></div></div>
-                    <div className="mini-upload">
-                      <span className="mini-upload-mark" aria-hidden="true">+</span>
-                      <b>اسحب الملفات هنا أو اخترها</b>
-                      <small>حتى 3 ملفات · حد أقصى 50 MB لكل ملف</small>
-                    </div>
-                    <ul className="mini-selected-files" aria-label="ملفات تدريبية توضيحية">
-                      <li><bdi dir="ltr">training-access.log</bdi><span>سجل نصي</span></li>
-                      <li><bdi dir="ltr">training-example.py</bdi><span>كود</span></li>
-                    </ul>
-                    <div className="mini-fields"><span>مرجع القضية <bdi>DEMO-001</bdi></span><span>اسم المحلل <bdi>بيانات تدريبية</bdi></span></div>
-                    <div className="workspace-foot"><span>المعالجة الموضحة تختلف بحسب الأداة</span><span className="mini-submit">بدء الفحص</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="hero-caption"><span>معاينة واجهة · بيانات تدريبية اصطناعية</span><span>01 / EVIDENCE REVIEW</span></div>
-          </div>
         </div>
       </section>
 
