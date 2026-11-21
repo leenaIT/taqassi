@@ -57,6 +57,8 @@ function caseResult(): CaseResult {
         id: 'ev-log',
         filename: 'access.log',
         kind: 'log',
+        detectedType: 'Apache log',
+        extensionMatch: true,
         preAnalysisHash: { sha256: 'a'.repeat(64), calculatedAt: '2026-11-21T10:00:00.000Z' },
         postAnalysisHash: { sha256: 'a'.repeat(64), calculatedAt: '2026-11-21T10:01:00.000Z' },
         expectedHash: 'a'.repeat(64),
@@ -67,6 +69,7 @@ function caseResult(): CaseResult {
         id: 'ev-python',
         filename: 'sample.py',
         kind: 'python',
+        extensionMatch: null,
         integrityStatus: 'unverified',
         analysisStatus: 'اكتمل الفحص الساكن.',
       }),
@@ -74,19 +77,27 @@ function caseResult(): CaseResult {
         id: 'ev-image',
         filename: 'photo.jpg',
         kind: 'image',
+        detectedType: 'JPEG image',
+        extensionMatch: false,
         metadataStatus: 'تم استخراج وسوم EXIF.',
         metadata: { gpsLatitude: 'موقع توضيحي', cameraModel: 'كاميرا اختبار' },
       }),
     ],
     findings: [
       finding({
-        id: 'login-chain',
+        id: 'ev-LOG-004-53-login-57',
         ruleId: 'LOG-004',
         severity: 'high',
         title: 'دخول ناجح بعد محاولات فاشلة',
         evidenceId: 'ev-log',
         interpretation: 'سطر الدخول الناجح 57 وسطر الطلب اللاحق 58.',
-        evidence: { sourceIp: '198.51.100.25', lineNumbers: [53, 54, 55, 57, 58] },
+        evidence: {
+          sourceIp: '198.51.100.25',
+          lineNumbers: [53, 54, 55, 57, 58],
+          snippet: 'POST /login HTTP/1.1 302',
+          count: 5,
+          timeframe: '10 دقائق',
+        },
       }),
       finding({
         id: 'sensitive-path',
@@ -94,7 +105,12 @@ function caseResult(): CaseResult {
         severity: 'medium',
         title: 'طلب إلى مسار حساس: /.env',
         evidenceId: 'ev-log',
-        evidence: { sourceIp: '198.51.100.25', lineNumbers: Array.from({ length: 12 }, (_, index) => index + 1) },
+        evidence: {
+          sourceIp: '198.51.100.25',
+          lineNumbers: Array.from({ length: 12 }, (_, index) => index + 1),
+          snippet: 'GET /.env HTTP/1.1 404',
+          count: 1,
+        },
         recommendation: 'راجع إعدادات الوصول.',
       }),
       finding({
@@ -132,6 +148,20 @@ describe('digital evidence report', () => {
     expect(html).toContain('عدد المصادر المشبوهة');
     expect(html).toContain('198.51.100.25');
     expect(html).toContain('سطر الدخول الناجح');
+    expect(html).toContain('POST /login HTTP/1.1 302');
+    expect(html).toContain('المصدر:');
+    expect(html).toContain('العدد: 5');
+    expect(html).toContain('المدة: 10 دقائق');
+    expect(html).toContain('الخط الزمني');
+    const timeline = html.slice(html.indexOf('id="report-timeline-title"'), html.indexOf('id="report-findings-title"'));
+    expect(timeline.indexOf('السطر 1')).toBeLessThan(timeline.indexOf('السطر 53'));
+    expect(html).toContain('التوقيع');
+    expect(html).toContain('مطابقة الامتداد');
+    expect(html).toContain('Apache log');
+    expect(html).toContain('لا يوجد توقيع مدعوم');
+    expect(html).toContain('متوافق');
+    expect(html).toContain('غير متوافق');
+    expect(html).toContain('غير حاسمة');
     expect(html).toContain('تحتاج إلى مراجعة');
     expect(html).toContain('sample.py');
     expect(html.indexOf('LOG-004')).toBeLessThan(html.indexOf('LOG-002'));

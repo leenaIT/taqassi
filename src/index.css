@@ -333,13 +333,20 @@ small { color: var(--muted); font-size: .82em; }
 .report-sources-table th:nth-child(2) { width: 47%; }
 .report-sources-table th:nth-child(3) { width: 16%; }
 .report-sources-table th:nth-child(4) { width: 14%; }
-.report-evidence-table th:nth-child(1) { width: 18%; }
-.report-evidence-table th:nth-child(2) { width: 15%; }
-.report-evidence-table th:nth-child(3) { width: 9%; }
-.report-evidence-table th:nth-child(4) { width: 17%; }
-.report-evidence-table th:nth-child(5) { width: 12%; }
-.report-evidence-table th:nth-child(6) { width: 29%; }
+.report-evidence-table th:nth-child(1) { width: 15%; }
+.report-evidence-table th:nth-child(2) { width: 10%; }
+.report-evidence-table th:nth-child(3) { width: 14%; }
+.report-evidence-table th:nth-child(4) { width: 12%; }
+.report-evidence-table th:nth-child(5) { width: 8%; }
+.report-evidence-table th:nth-child(6) { width: 15%; }
+.report-evidence-table th:nth-child(7) { width: 11%; }
+.report-evidence-table th:nth-child(8) { width: 15%; }
 .report-behaviors { padding-inline-start: 16px; }
+.report-finding-evidence { display: grid; gap: 3px; margin-top: 5px; color: #625d54; font-size: 9px; }
+.report-finding-evidence code { display: block; direction: ltr; text-align: left; white-space: pre-wrap; font: 9px var(--mono); }
+.report-finding-evidence-meta { display: flex; flex-wrap: wrap; gap: 2px 9px; }
+.report-timeline-events { display: grid; gap: 5px; padding-inline-start: 22px; }
+.report-timeline-events li { break-inside: avoid; page-break-inside: avoid; }
 .report-severity { display: inline-block; padding: 2px 6px; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
 .report-recommendations, .report-limitations { display: grid; gap: 7px; padding-inline-start: 22px; }
 .report-limitation-group { margin-top: 10px; }
@@ -465,7 +472,7 @@ small { color: var(--muted); font-size: .82em; }
   .report-table-wrap { overflow: visible; }
   .report-table { min-width: 0; font-size: 8pt; }
   .report-table th, .report-table td { padding: 4px; }
-  .report-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .report-table tr, .report-timeline-events li, .report-finding-evidence { break-inside: avoid; page-break-inside: avoid; }
   .report-table thead { display: table-header-group; }
   .report-hash-grid code { overflow-wrap: anywhere; }
 }

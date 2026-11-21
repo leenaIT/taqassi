@@ -10,7 +10,7 @@ import {
 } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
 import { buildReportSummary } from '../utils/reportSummary';
-import type { Evidence, HashSnapshot } from '../types/analysis';
+import type { Evidence, Finding, HashSnapshot } from '../types/analysis';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -56,6 +56,28 @@ function integritySummary(evidence: Evidence[]): string {
   return issues.length ? `تحتاج إلى مراجعة: ${issues.join('؛ ')}` : 'كل الأدلة متحققة السلامة.';
 }
 
+function extensionMatchLabel(match: Evidence['extensionMatch']): string {
+  if (match === true) return 'متوافق';
+  if (match === false) return 'غير متوافق';
+  return 'غير حاسمة';
+}
+
+function FindingEvidence({ finding }: { finding: Finding }) {
+  const { snippet, sourceIp, count, timeframe } = finding.evidence;
+  if (!snippet && !sourceIp && count === undefined && !timeframe) return null;
+
+  return (
+    <div className="report-finding-evidence">
+      {snippet && <code dir="ltr">{snippet}</code>}
+      <div className="report-finding-evidence-meta">
+        {sourceIp && <span>المصدر: <bdi dir="ltr">{sourceIp}</bdi></span>}
+        {count !== undefined && <span>العدد: {formatNumber(count)}</span>}
+        {timeframe && <span>المدة: {timeframe}</span>}
+      </div>
+    </div>
+  );
+}
+
 function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
   return (
     <div className="report-table-wrap">
@@ -64,6 +86,8 @@ function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
           <tr>
             <th scope="col">الملف</th>
             <th scope="col">النوع</th>
+            <th scope="col">التوقيع</th>
+            <th scope="col">مطابقة الامتداد</th>
             <th scope="col">الحجم</th>
             <th scope="col">السلامة</th>
             <th scope="col">SHA-256 مختصر</th>
@@ -77,6 +101,8 @@ function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
               <tr key={item.id}>
                 <td><bdi>{item.filename}</bdi></td>
                 <td>{evidenceType(item)}</td>
+                <td>{item.detectedType || 'لا يوجد توقيع مدعوم'}</td>
+                <td>{extensionMatchLabel(item.extensionMatch)}</td>
                 <td><bdi dir="ltr">{formatSize(item.size)}</bdi></td>
                 <td>{integrityLabels[item.integrityStatus].title}</td>
                 <td>{hash ? <code dir="ltr">{hash.slice(0, 12)}</code> : 'غير متاح'}</td>
@@ -249,6 +275,28 @@ export default function Report() {
           </section>
         )}
 
+        <section className="report-section" aria-labelledby="report-timeline-title">
+          <h3 id="report-timeline-title">الخط الزمني</h3>
+          {summary.sourceTimelines.length > 0 ? (
+            <div className="report-source-timelines">
+              {summary.sourceTimelines.map((source) => (
+                <article className="report-appendix-item" key={source.sourceIp}>
+                  <h4><bdi dir="ltr">{source.sourceIp}</bdi></h4>
+                  {source.events.length > 0 ? (
+                    <ol className="report-timeline-events">
+                      {source.events.map((event) => (
+                        <li key={event.findingId}>
+                          السطر {formatNumber(event.lineNumber)} — {event.title} ({severityLabels[event.severity]}).
+                        </li>
+                      ))}
+                    </ol>
+                  ) : <p>لا توجد أرقام أسطر مسجلة لهذا المصدر.</p>}
+                </article>
+              ))}
+            </div>
+          ) : <p>لا توجد أحداث مرتبطة بمصدر مشبوه.</p>}
+        </section>
+
         <section className="report-section" aria-labelledby="report-findings-title">
           <h3 id="report-findings-title">المؤشرات</h3>
           {findingCount ? (
@@ -270,7 +318,11 @@ export default function Report() {
                       <td>{formatNumber(index + 1)}</td>
                       <td><span className={`report-severity severity-${finding.severity}`}>{severityLabels[finding.severity]}</span></td>
                       <td><bdi>{finding.ruleId}</bdi></td>
-                      <td><strong>{finding.title}</strong><p>{finding.interpretation}</p></td>
+                      <td>
+                        <strong>{finding.title}</strong>
+                        <p>{finding.interpretation}</p>
+                        <FindingEvidence finding={finding} />
+                      </td>
                       <td><bdi>{evidenceById.get(finding.evidenceId)?.filename ?? 'غير محدد'}</bdi></td>
                       <td><bdi>{formatLines(finding.evidence.lineNumbers)}</bdi></td>
                     </tr>

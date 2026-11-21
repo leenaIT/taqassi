@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import DemoButton from '../components/DemoButton';
+import ProcessingProgress from '../components/ProcessingProgress';
+import type { AnalysisStage } from '../types/analysis';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 const features = [
@@ -38,15 +41,15 @@ function PreviewContent({ selected }: { selected: number }) {
     return <>
       <div className="preview-frame-head"><span>مؤشرات الملف</span><span>training-access.log</span></div>
       <div className="preview-record">
-        <strong>تكرار محاولات دخول فاشلة <span className="mini-tag">مرتفع</span></strong>
-        <p>خمس استجابات 401/403 لمسار تسجيل الدخول من مصدر واحد خلال 32 ثانية. مؤشر للمراجعة، ولا يثبت نجاح الوصول.</p>
+        <strong>دخول ناجح بعد محاولات فاشلة <span className="mini-tag">مرتفع</span></strong>
+        <p>بعد 5 محاولات فاشلة على /login، رُصد دخول 302 ثم طلب GET /account أعاد 200.</p>
         <div className="preview-lines">
-          <div>198.51.100.24 POST /login <span className="hit">401</span></div>
-          <div>198.51.100.24 POST /login <span className="hit">401</span></div>
-          <div>198.51.100.24 POST /login <span className="hit">403</span></div>
+          <div>203.0.113.45 POST /login <span className="hit">401</span></div>
+          <div>203.0.113.45 POST /login <span className="hit">302</span></div>
+          <div>203.0.113.45 GET /account <span className="hit">200</span></div>
         </div>
       </div>
-      <div className="preview-stamp"><span>LOG-001</span><span>5 استجابات</span><span>00:00:32</span></div>
+      <div className="preview-stamp"><span>LOG-004</span><span>مرتفع</span><span>سطر 12</span></div>
     </>;
   }
 
@@ -55,7 +58,7 @@ function PreviewContent({ selected }: { selected: number }) {
       <div className="preview-frame-head"><span>تقرير فحص الأدلة الرقمية</span><span>TAQASSI / PDF</span></div>
       <div className="preview-record">
         <strong>ملخص القضية <span className="mini-tag">بيانات تدريبية</span></strong>
-        <p>ملفان · مؤشرات للمراجعة · بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>
+        <p>12 مؤشرًا · مصدران مشبوهان · رُصد دخول ناجح</p>
         <div className="preview-stamp"><span>معلومات الأدلة</span><span>الملاحظات الأمنية</span><span>التوصيات</span></div>
       </div>
       <div className="preview-lines">sha256 · قبل التحليل &nbsp; / &nbsp; بعد التحليل<br />التقرير يجمع الأدلة والنتائج وحدود التحليل.</div>
@@ -68,9 +71,9 @@ function PreviewContent({ selected }: { selected: number }) {
       <strong><bdi dir="ltr">training-access.log</bdi></strong>
       <p>سجل نصي · SHA-256 قبل التحليل وبعده · بيانات تدريبية اصطناعية</p>
       <div className="preview-lines">
-        <div><span className="hit">198.51.100.24</span> POST /login 401</div>
-        <div><span className="hit">198.51.100.24</span> POST /login 403</div>
-        <div>203.0.113.8 GET /.env 404</div>
+          <div><span className="hit">203.0.113.45</span> POST /login 401</div>
+          <div><span className="hit">203.0.113.45</span> POST /login 401</div>
+          <div>203.0.113.45 GET /.env 404</div>
       </div>
     </div>
     <div className="preview-stamp"><span>2 ملفات تدريبية</span><span><bdi dir="ltr">training-example.py</bdi></span><span>بصمة رقمية</span></div>
@@ -79,6 +82,7 @@ function PreviewContent({ selected }: { selected: number }) {
 
 export default function Landing() {
   const [selectedPreview, setSelectedPreview] = useState(0);
+  const [demoStage, setDemoStage] = useState<AnalysisStage | null>(null);
   const previewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
@@ -133,8 +137,10 @@ export default function Landing() {
             <p>منصة تساعد على جمع الأدلة الرقمية وتنظيمها وتحليلها، من خلال فحص الملفات والصور والسجلات والأكواد البرمجية، وعرض النتائج والملاحظات الأمنية في تقرير واحد.</p>
             <div className="hero-actions">
               <Link to="/intake" className="land-button">ابدأ التحقيق <span className="arrow" aria-hidden="true">←</span></Link>
+              <DemoButton onProgress={setDemoStage} label="جرّب بيانات تدريبية" className="land-button secondary" />
               <button type="button" className="land-button secondary" onClick={() => scrollToSection('features')}>تعرّف على المميزات</button>
             </div>
+            {demoStage && <ProcessingProgress stage={demoStage} />}
             <div className="hero-note">منهج واضح من إضافة الدليل إلى التقرير</div>
           </div>
         </div>

@@ -6,7 +6,17 @@ import { createDemoFiles } from '../services/demo';
 import { showAnalysisStage } from '../utils/analysisProgress';
 import type { AnalysisStage } from '../types/analysis';
 
-export default function DemoButton({ onProgress }: { onProgress: (stage: AnalysisStage | null) => void }) {
+export default function DemoButton({
+  onProgress,
+  label = 'جرّب تقصّي',
+  className = 'button button-secondary',
+  disabled: externallyDisabled = false,
+}: {
+  onProgress: (stage: AnalysisStage | null) => void;
+  label?: string;
+  className?: string;
+  disabled?: boolean;
+}) {
   const navigate = useNavigate();
   const { setCaseResult } = useCase();
   const [busy, setBusy] = useState(false);
@@ -35,8 +45,8 @@ export default function DemoButton({ onProgress }: { onProgress: (stage: Analysi
 
   return (
     <span className="demo-control">
-      <button type="button" className="button button-secondary" onClick={runDemo} disabled={busy}>
-        {busy ? 'جارٍ الفحص…' : 'جرّب تقصّي'}
+      <button type="button" className={className} onClick={runDemo} disabled={busy || externallyDisabled}>
+        {busy ? 'جارٍ الفحص…' : label}
       </button>
       {error && <span role="alert" className="form-error">{error}</span>}
     </span>

@@ -5,6 +5,7 @@ import {
   classifyLimitations,
   getSuccessfulLoginLines,
   groupSuspiciousSources,
+  groupSourceTimelines,
   sortFindingsBySeverity,
   summarizeRecommendations,
 } from './reportSummary';
@@ -113,6 +114,50 @@ describe('report summary', () => {
     ];
     expect(sortFindingsBySeverity(findings).map(({ id }) => id)).toEqual([
       'high-1', 'high-2', 'medium-1', 'low',
+    ]);
+  });
+
+  it('groups timeline events by source IP and orders them by first evidence line', () => {
+    const findings = [
+      finding({
+        id: 'late',
+        ruleId: 'LOG-004',
+        title: 'دخول ناجح',
+        severity: 'high',
+        evidence: { sourceIp: '203.0.113.8', lineNumbers: [12, 15] },
+      }),
+      finding({
+        id: 'early-1',
+        title: 'مسار حساس',
+        evidence: { sourceIp: '203.0.113.8', lineNumbers: [3, 8] },
+      }),
+      finding({
+        id: 'early-2',
+        ruleId: 'LOG-003',
+        title: 'معدل أخطاء',
+        evidence: { sourceIp: '203.0.113.8', lineNumbers: [3, 5] },
+      }),
+      finding({
+        id: 'other-source',
+        ruleId: 'LOG-004',
+        title: 'دخول آخر',
+        evidence: { sourceIp: '203.0.113.9', lineNumbers: [2, 4] },
+      }),
+    ];
+
+    expect(groupSourceTimelines(findings)).toEqual([
+      {
+        sourceIp: '203.0.113.8',
+        events: [
+          { findingId: 'early-1', lineNumber: 3, title: 'مسار حساس', severity: 'medium' },
+          { findingId: 'early-2', lineNumber: 3, title: 'معدل أخطاء', severity: 'medium' },
+          { findingId: 'late', lineNumber: 12, title: 'دخول ناجح', severity: 'high' },
+        ],
+      },
+      {
+        sourceIp: '203.0.113.9',
+        events: [{ findingId: 'other-source', lineNumber: 2, title: 'دخول آخر', severity: 'medium' }],
+      },
     ]);
   });
 

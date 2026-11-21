@@ -21,6 +21,18 @@ export interface SuspiciousSourceSummary {
   findingCount: number;
 }
 
+export interface SourceTimelineEvent {
+  findingId: string;
+  lineNumber: number;
+  title: string;
+  severity: Severity;
+}
+
+export interface SourceTimeline {
+  sourceIp: string;
+  events: SourceTimelineEvent[];
+}
+
 export interface RecommendationSummary {
   ruleId: string;
   title: string;
@@ -31,6 +43,7 @@ export interface RecommendationSummary {
 export interface ReportSummary {
   severityCounts: SeverityCounts;
   suspiciousSources: SuspiciousSourceSummary[];
+  sourceTimelines: SourceTimeline[];
   orderedFindings: Finding[];
   recommendations: RecommendationSummary[];
   successfulLoginLines: number[];
@@ -159,6 +172,35 @@ export function sortFindingsBySeverity(findings: Finding[]): Finding[] {
     .map(({ finding }) => finding);
 }
 
+export function groupSourceTimelines(findings: Finding[]): SourceTimeline[] {
+  const grouped = new Map<string, Array<{ event: SourceTimelineEvent; index: number }>>();
+  findings.forEach((finding, index) => {
+    const sourceIp = finding.evidence.sourceIp;
+    if (!sourceIp) return;
+    const events = grouped.get(sourceIp) ?? [];
+    grouped.set(sourceIp, events);
+
+    const lineNumbers = (finding.evidence.lineNumbers ?? []).filter(Number.isFinite);
+    if (!lineNumbers.length) return;
+    events.push({
+      event: {
+        findingId: finding.id,
+        lineNumber: Math.min(...lineNumbers),
+        title: finding.title,
+        severity: finding.severity,
+      },
+      index,
+    });
+  });
+
+  return [...grouped.entries()].map(([sourceIp, events]) => ({
+    sourceIp,
+    events: events
+      .sort((left, right) => left.event.lineNumber - right.event.lineNumber || left.index - right.index)
+      .map(({ event }) => event),
+  }));
+}
+
 export function summarizeRecommendations(findings: Finding[]): RecommendationSummary[] {
   const grouped = new Map<string, RecommendationSummary>();
   for (const finding of findings) {
@@ -214,6 +256,7 @@ export function buildReportSummary(result: ReportSummaryInput): ReportSummary {
   return {
     severityCounts,
     suspiciousSources: groupSuspiciousSources(result.findings),
+    sourceTimelines: groupSourceTimelines(result.findings),
     orderedFindings: sortFindingsBySeverity(result.findings),
     recommendations: summarizeRecommendations(result.findings),
     successfulLoginLines: getSuccessfulLoginLines(result.findings),

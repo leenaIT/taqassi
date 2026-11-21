@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import DemoButton from '../components/DemoButton';
 import FileUploader from '../components/FileUploader';
 import ProcessingProgress from '../components/ProcessingProgress';
 import { useCase } from '../context/CaseContext';
@@ -52,7 +53,10 @@ export default function Intake() {
 
   return (
     <main className="page-shell intake-page">
-      <header className="page-heading"><h1>إضافة الأدلة</h1></header>
+      <header className="page-heading">
+        <h1>إضافة الأدلة</h1>
+        <DemoButton onProgress={setStage} label="أو جرّب بيانات تدريبية" disabled={busy} />
+      </header>
       {stage ? <ProcessingProgress stage={stage} /> : (
         <form className="panel intake-form" onSubmit={handleSubmit}>
           <FileUploader files={files} onChange={(next) => { setFiles(next); setError(''); }} disabled={busy} />
