@@ -260,11 +260,19 @@ function CaseActionsSection({ actions }: { actions: CaseResult['actions'] }) {
   );
 }
 
-export default function Report({ embedded = false }: { embedded?: boolean }) {
+export default function Report({ embedded = false, evidenceId }: { embedded?: boolean; evidenceId?: string }) {
   const { caseResult, setAnalystNotes, setCaseResult } = useCase();
   const [generatedAt] = useState(() => new Date().toISOString());
   if (!caseResult) return <Navigate to="/intake" replace />;
-  const result = caseResult;
+  const originalCase = caseResult;
+  const result = evidenceId ? {
+    ...originalCase,
+    evidence: originalCase.evidence.filter((item) => item.id === evidenceId),
+    findings: originalCase.findings.filter((finding) => finding.evidenceId === evidenceId),
+    analysisRuns: (originalCase.analysisRuns ?? []).filter((run) => run.evidenceId === evidenceId),
+    codeSecurityScans: (originalCase.codeSecurityScans ?? []).filter((scan) => scan.evidenceId === evidenceId),
+    actions: (originalCase.actions ?? []).filter((action) => action.evidenceId === evidenceId),
+  } : caseResult;
 
   const summary = buildReportSummary(result);
   const localFindingCount = result.findings.length;
@@ -291,8 +299,8 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
   function printReport() {
     const timestamp = new Date().toISOString();
     setCaseResult({
-      ...result,
-      actions: [...(result.actions ?? []), {
+      ...originalCase,
+      actions: [...(originalCase.actions ?? []), {
         id: `action-print-${globalThis.crypto?.randomUUID?.() ?? timestamp}`,
         kind: 'report-print-requested',
         timestamp,
@@ -522,9 +530,14 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
           </section>
         </section>
       </article>
-      <div className="page-actions no-print">
-        <Link to={embedded ? '/case?section=overview' : '/results'} className="button button-secondary">العودة للقضية</Link>
-      </div>
+      {!evidenceId && <div className="page-actions no-print">
+        <Link
+          to={embedded ? '/case?section=overview' : '/results'}
+          className="button button-secondary"
+        >
+          العودة للقضية
+        </Link>
+      </div>}
     </div>
   );
 }

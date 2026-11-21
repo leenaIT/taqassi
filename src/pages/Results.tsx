@@ -8,6 +8,8 @@ import ProcessingProgress from '../components/ProcessingProgress';
 import { useCase } from '../context/CaseContext';
 import { runEvidenceAnalysis } from '../services/caseWorkspace';
 import type { AnalysisStage, CaseResult, Evidence } from '../types/analysis';
+import { integrityLabels } from '../utils/evidenceDisplay';
+import { metadataLabel } from '../utils/metadataLabels';
 import Report from './Report';
 
 export type WorkspaceSection = 'overview' | 'evidence' | 'analysis' | 'findings' | 'report';
@@ -197,6 +199,142 @@ function FindingsSection({ caseResult }: { caseResult: CaseResult }) {
   );
 }
 
+const demoDescriptions: Record<string, string> = {
+  'evidence-photo-exif.png': 'صورة تحتوي بيانات EXIF',
+  'web-attack-scenario.log': 'سجل Apache فيه سيناريو هجوم',
+  'vulnerable-project-sample.zip': 'مشروع كود فيه ثغرات',
+};
+
+function DemoFilePicker({ caseResult, busy, onAnalyze }: {
+  caseResult: CaseResult;
+  busy: boolean;
+  onAnalyze: (evidenceId: string) => void;
+}) {
+  const demoFiles = caseResult.evidence.filter((item) => item.filename in demoDescriptions);
+  return (
+    <main className="demo-workspace" dir="rtl">
+      <header className="demo-workspace-header">
+        <div>
+          <p className="eyebrow">بيانات تدريبية اصطناعية</p>
+          <h1>اختر ملفًا لتحليله</h1>
+        </div>
+        <DemoButton label="إعادة ضبط الديمو" className="text-button" disabled={busy} />
+      </header>
+      <div className="demo-file-list">
+        {demoFiles.map((evidence) => (
+          <article className="demo-file-card" key={evidence.id}>
+            <div className="demo-file-icon" aria-hidden="true">
+              {evidence.kind === 'image' ? 'IMG' : evidence.kind === 'log' ? 'LOG' : 'ZIP'}
+            </div>
+            <div className="demo-file-copy">
+              <h2><bdi dir="ltr">{evidence.filename}</bdi></h2>
+              <p>{demoDescriptions[evidence.filename]}</p>
+            </div>
+            <button type="button" className="button button-primary" disabled={busy} onClick={() => onAnalyze(evidence.id)}>
+              حلّل هذا الملف
+            </button>
+          </article>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function DemoHashResult({ evidence }: { evidence: Evidence }) {
+  const integrity = integrityLabels[evidence.integrityStatus];
+  return (
+    <section className="demo-result-section" aria-labelledby="demo-integrity-title">
+      <h3 id="demo-integrity-title">البصمتان وحالة التحقق</h3>
+      <dl className="demo-hash-grid">
+        <div>
+          <dt>قبل التحليل · SHA-256</dt>
+          <dd>{evidence.preAnalysisHash
+            ? <><code dir="ltr">{evidence.preAnalysisHash.sha256}</code><time dateTime={evidence.preAnalysisHash.calculatedAt}>{new Date(evidence.preAnalysisHash.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></>
+            : 'غير متاحة'}</dd>
+        </div>
+        <div>
+          <dt>بعد التحليل · SHA-256</dt>
+          <dd>{evidence.postAnalysisHash
+            ? <><code dir="ltr">{evidence.postAnalysisHash.sha256}</code><time dateTime={evidence.postAnalysisHash.calculatedAt}>{new Date(evidence.postAnalysisHash.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></>
+            : 'غير متاحة'}</dd>
+        </div>
+      </dl>
+      <div className="integrity-status" data-status={evidence.integrityStatus}>
+        <span className="status-dot" aria-hidden="true" />
+        <div><strong>حالة التحقق: {integrity.title}</strong><p>{integrity.description}</p></div>
+      </div>
+    </section>
+  );
+}
+
+function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyze, onBack, onReport }: {
+  caseResult: CaseResult;
+  evidence: Evidence;
+  busy: boolean;
+  stage: AnalysisStage | null;
+  error: string;
+  onAnalyze: () => void;
+  onBack: () => void;
+  onReport: () => void;
+}) {
+  const hasAttempted = (caseResult.analysisRuns ?? []).some((run) => run.evidenceId === evidence.id);
+  const findings = caseResult.findings.filter((finding) => finding.evidenceId === evidence.id);
+  const scan = caseResult.codeSecurityScans?.find((item) => item.evidenceId === evidence.id);
+  const metadata = Object.entries(evidence.metadata ?? {});
+
+  return (
+    <main className="demo-workspace" dir="rtl">
+      <button type="button" className="text-button demo-back-button" disabled={busy} onClick={onBack}>رجوع للملفات</button>
+      <header className="demo-result-header">
+        <p className="eyebrow">نتيجة الملف</p>
+        <h1><bdi dir="ltr">{evidence.filename}</bdi></h1>
+        <p>{demoDescriptions[evidence.filename]}</p>
+      </header>
+
+      {busy && stage && <ProcessingProgress stage={stage} />}
+      {!hasAttempted && !busy && (
+        <section className="demo-result-section">
+          <p>ابدأ التحليل لعرض بصمات الملف ونتيجته.</p>
+          <button type="button" className="button button-primary" onClick={onAnalyze}>حلّل هذا الملف</button>
+        </section>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      {hasAttempted && <>
+        {evidence.analysisStatus && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
+        <DemoHashResult evidence={evidence} />
+        {evidence.kind === 'image' && (
+          <section className="demo-result-section" aria-labelledby="demo-exif-title">
+            <h3 id="demo-exif-title">بيانات EXIF</h3>
+            {metadata.length ? <dl className="detail-grid">
+              {metadata.map(([key, value]) => (
+                <div key={key}><dt>{metadataLabel(key)}</dt><dd dir="auto">{String(value)}</dd></div>
+              ))}
+            </dl> : <p>{evidence.metadataStatus || 'لم تُسجّل بيانات EXIF مدعومة.'}</p>}
+          </section>
+        )}
+        {evidence.kind !== 'image' && evidence.kind !== 'code' && (
+          <section className="demo-result-section" aria-labelledby="demo-findings-title">
+            <h3 id="demo-findings-title">المؤشرات المكتشفة</h3>
+            {findings.length
+              ? <div className="findings-list">{findings.map((finding) => <FindingCard key={finding.id} finding={finding} />)}</div>
+              : <p>لم تُسجّل مؤشرات في هذا التحليل.</p>}
+          </section>
+        )}
+        {evidence.kind === 'code' && (
+          <section className="demo-result-section" aria-labelledby="demo-code-title">
+            <h3 id="demo-code-title">نتيجة فحص أمان الكود</h3>
+            {scan?.result
+              ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
+              : <p className={scan?.status === 'failed' ? 'form-error' : 'muted'}>{scan?.error || 'لا تتوفر نتيجة للفحص.'}</p>}
+          </section>
+        )}
+        <button type="button" className="button button-secondary" onClick={onReport}>عرض التقرير</button>
+      </>}
+    </main>
+  );
+}
+
 export default function Results({ initialSection }: { initialSection?: WorkspaceSection } = {}) {
   const { caseResult, setCaseResult } = useCase();
   const location = useLocation();
@@ -237,6 +375,46 @@ export default function Results({ initialSection }: { initialSection?: Workspace
       setBusyEvidenceId(null);
       setStage(null);
     }
+  }
+
+  if (caseResult.isDemo) {
+    const params = new URLSearchParams(location.search);
+    const selectedId = params.get('evidenceId');
+    const selectedEvidence = caseResult.evidence.find((item) => item.id === selectedId);
+    const selectedHasAttempted = selectedEvidence
+      && (caseResult.analysisRuns ?? []).some((run) => run.evidenceId === selectedEvidence.id);
+    const showReport = params.get('demoView') === 'report' && Boolean(selectedHasAttempted);
+    if (showReport && selectedEvidence) {
+      return (
+        <main className="demo-workspace demo-report-workspace" dir="rtl">
+          <div className="demo-report-actions">
+            <button type="button" className="text-button" onClick={() => navigate(`/case?evidenceId=${selectedEvidence.id}`)}>
+              رجوع للنتيجة
+            </button>
+            <button type="button" className="text-button" onClick={() => navigate('/case')}>رجوع للملفات</button>
+          </div>
+          <Report embedded evidenceId={selectedEvidence.id} />
+        </main>
+      );
+    }
+    if (selectedEvidence) {
+      return (
+        <DemoEvidenceResult
+          caseResult={caseResult}
+          evidence={selectedEvidence}
+          busy={busyEvidenceId === selectedEvidence.id}
+          stage={stage}
+          error={busyEvidenceId === selectedEvidence.id ? '' : analysisError}
+          onAnalyze={() => handleAnalysis(selectedEvidence.id)}
+          onBack={() => navigate('/case')}
+          onReport={() => navigate(`/case?evidenceId=${selectedEvidence.id}&demoView=report`)}
+        />
+      );
+    }
+    return <DemoFilePicker caseResult={caseResult} busy={Boolean(busyEvidenceId)} onAnalyze={(evidenceId) => {
+      navigate(`/case?evidenceId=${evidenceId}`);
+      void handleAnalysis(evidenceId);
+    }} />;
   }
 
   return (

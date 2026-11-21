@@ -1,0 +1,168 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CaseResult, Evidence, Finding } from '../types/analysis';
+import Results from './Results';
+
+const { useCaseMock } = vi.hoisted(() => ({ useCaseMock: vi.fn() }));
+vi.mock('../context/CaseContext', () => ({ useCase: useCaseMock }));
+
+function evidence(id: string, filename: string, kind: Evidence['kind']): Evidence {
+  return {
+    id,
+    file: new File(['sample'], filename),
+    filename,
+    size: 6,
+    extension: filename.split('.').pop() ?? '',
+    kind,
+    integrityStatus: 'unverified',
+    detectedType: null,
+    extensionMatch: null,
+    analysisStatus: 'جاهز للتحليل عند الطلب.',
+  };
+}
+
+function finding(id: string, evidenceId: string): Finding {
+  return {
+    id,
+    evidenceId,
+    ruleId: 'LOG-002',
+    title: evidenceId === 'ev-2' ? 'طلب إلى مسار حساس: /.env' : 'مؤشر من دليل آخر',
+    severity: 'medium',
+    interpretation: 'طلب تدريبي يحتاج إلى مراجعة.',
+    evidence: { sourceIp: '203.0.113.45', lineNumbers: [3] },
+    recommendation: 'راجع سياق الطلب.',
+  };
+}
+
+function demoCase(): CaseResult {
+  return {
+    caseName: 'قضية تدريبية',
+    caseReference: 'DEMO-001',
+    evidence: [
+      evidence('ev-1', 'evidence-photo-exif.png', 'image'),
+      evidence('ev-2', 'web-attack-scenario.log', 'log'),
+      evidence('ev-3', 'vulnerable-project-sample.zip', 'code'),
+    ],
+    findings: [],
+    limitations: [],
+    isDemo: true,
+    analysisRuns: [],
+    actions: [],
+  };
+}
+
+function renderResults(result: CaseResult, entry: string): string {
+  useCaseMock.mockReturnValue({
+    caseResult: result,
+    setCaseResult: vi.fn(),
+    setAnalystNotes: vi.fn(),
+  });
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes><Route path="/case" element={<Results />} /></Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('demo workspace', () => {
+  beforeEach(() => useCaseMock.mockReset());
+
+  it('shows exactly three demo file cards without any pre-analysis integrity warning', () => {
+    const html = renderResults(demoCase(), '/case');
+
+    expect((html.match(/class="demo-file-card"/g) ?? [])).toHaveLength(3);
+    expect(html).toContain('evidence-photo-exif.png');
+    expect(html).toContain('صورة تحتوي بيانات EXIF');
+    expect(html).toContain('web-attack-scenario.log');
+    expect(html).toContain('سجل Apache فيه سيناريو هجوم');
+    expect(html).toContain('vulnerable-project-sample.zip');
+    expect(html).toContain('مشروع كود فيه ثغرات');
+    expect((html.match(/حلّل هذا الملف/g) ?? [])).toHaveLength(3);
+    expect(html).not.toContain('سلامة الدليل');
+    expect(html).not.toContain('لم يُتحقق من سلامة الدليل');
+  });
+
+  it('keeps the manual case workspace on its existing evidence flow', () => {
+    const result = demoCase();
+    result.isDemo = false;
+    const html = renderResults(result, '/case?section=evidence');
+
+    expect(html).toContain('role="tablist" aria-label="أقسام القضية"');
+    expect(html).toContain('workspace-tab-overview');
+    expect(html).toContain('سجل الإجراءات');
+    expect(html).not.toContain('demo-file-card');
+  });
+
+  it('keeps the selected demo result isolated and hides verification before analysis', () => {
+    const html = renderResults(demoCase(), '/case?evidenceId=ev-2&demoView=report');
+
+    expect(html).toContain('web-attack-scenario.log');
+    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('vulnerable-project-sample.zip');
+    expect(html).toContain('رجوع للملفات');
+    expect(html).toContain('حلّل هذا الملف');
+    expect(html).not.toContain('SHA-256');
+    expect(html).not.toContain('حالة التحقق');
+    expect(html).not.toContain('لم يُتحقق من سلامة الدليل');
+  });
+
+  it('shows both hashes, verification, and only selected evidence findings after analysis', () => {
+    const result = demoCase();
+    result.evidence[1] = {
+      ...result.evidence[1],
+      integrityStatus: 'verified',
+      preAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-22T10:00:00.000Z' },
+      postAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-22T10:00:01.000Z' },
+      analyzedAt: '2026-11-22T10:00:01.000Z',
+      analysisStatus: 'اكتمل تحليل السجل.',
+    };
+    result.findings = [finding('log-result', 'ev-2'), finding('other-result', 'ev-1')];
+    result.analysisRuns = [{
+      id: 'log-run',
+      evidenceId: 'ev-2',
+      kind: 'apache-log',
+      status: 'completed',
+      startedAt: '2026-11-22T10:00:00.000Z',
+      completedAt: '2026-11-22T10:00:01.000Z',
+    }];
+    const html = renderResults(result, '/case?evidenceId=ev-2');
+
+    expect(html).toContain('قبل التحليل · SHA-256');
+    expect(html).toContain('بعد التحليل · SHA-256');
+    expect(html).toContain('حالة التحقق:');
+    expect(html).toContain('طلب إلى مسار حساس: /.env');
+    expect(html).not.toContain('مؤشر من دليل آخر');
+    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('vulnerable-project-sample.zip');
+  });
+
+  it('filters the demo report to the selected evidence and its findings', () => {
+    const result = demoCase();
+    result.evidence[1] = {
+      ...result.evidence[1],
+      integrityStatus: 'verified',
+      preAnalysisHash: { sha256: 'a'.repeat(64), calculatedAt: '2026-11-22T10:00:00.000Z' },
+      postAnalysisHash: { sha256: 'a'.repeat(64), calculatedAt: '2026-11-22T10:00:01.000Z' },
+      analyzedAt: '2026-11-22T10:00:01.000Z',
+      analysisStatus: 'اكتمل تحليل السجل.',
+    };
+    result.findings = [finding('log-result', 'ev-2'), finding('other-result', 'ev-1')];
+    result.analysisRuns = [{
+      id: 'log-run',
+      evidenceId: 'ev-2',
+      kind: 'apache-log',
+      status: 'completed',
+      startedAt: '2026-11-22T10:00:00.000Z',
+      completedAt: '2026-11-22T10:00:01.000Z',
+      summary: 'اكتمل تحليل السجل.',
+    }];
+    const html = renderResults(result, '/case?evidenceId=ev-2&demoView=report');
+
+    expect(html).toContain('web-attack-scenario.log');
+    expect(html).toContain('طلب إلى مسار حساس: /.env');
+    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('مؤشر من دليل آخر');
+    expect(html).not.toContain('vulnerable-project-sample.zip');
+  });
+});
