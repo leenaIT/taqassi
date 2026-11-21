@@ -112,82 +112,23 @@ def _normalize_semgrep(report: dict[str, Any], root: Path) -> list[dict[str, Any
     return findings
 
 
-def _normalize_bandit(report: dict[str, Any], root: Path) -> list[dict[str, Any]]:
-    findings = []
-    for result in report.get("results", []):
-        if not isinstance(result, dict):
-            continue
-        issue_cwe = result.get("issue_cwe") or {}
-        if not isinstance(issue_cwe, dict):
-            issue_cwe = {}
-        findings.append(
-            _finding(
-                "bandit",
-                result.get("test_id"),
-                issue_cwe.get("id"),
-                result.get("filename"),
-                result.get("line_number"),
-                result.get("issue_text"),
-                root,
-            )
-        )
-    return findings
-
-
 def _normalize_gitleaks(report: list[Any], root: Path) -> list[dict[str, Any]]:
     findings = []
     for result in report:
         if not isinstance(result, dict):
             continue
-        # Intentionally do not read Match, Secret, or commit text from the report.
+        # Read only the three safe fields; never access matched content or descriptions.
         findings.append(
-            _finding(
-                "gitleaks",
-                result.get("RuleID"),
-                None,
-                result.get("File"),
-                result.get("StartLine"),
-                result.get("Description"),
-                root,
-            )
+            {
+                "file": _relative_file(root, result.get("File")),
+                "line": _line(result.get("StartLine")),
+                "rule_id": (
+                    result["RuleID"]
+                    if isinstance(result.get("RuleID"), str) and result["RuleID"]
+                    else "unknown"
+                ),
+            }
         )
-    return findings
-
-
-def _normalize_osv(report: dict[str, Any], root: Path) -> list[dict[str, Any]]:
-    findings = []
-    for result in report.get("results", []):
-        if not isinstance(result, dict):
-            continue
-        source = result.get("source") or {}
-        if not isinstance(source, dict):
-            source = {}
-        relative_manifest = _relative_file(root, source.get("path"))
-        for package_result in result.get("packages", []):
-            if not isinstance(package_result, dict):
-                continue
-            package = package_result.get("package") or {}
-            if not isinstance(package, dict):
-                package = {}
-            package_name = package.get("name") or "dependency"
-            for vulnerability in package_result.get("vulnerabilities", []):
-                if not isinstance(vulnerability, dict):
-                    continue
-                vulnerability_id = vulnerability.get("id") or "OSV finding"
-                database_specific = vulnerability.get("database_specific") or {}
-                if not isinstance(database_specific, dict):
-                    database_specific = {}
-                findings.append(
-                    _finding(
-                        "osv",
-                        vulnerability_id,
-                        database_specific.get("cwe_ids"),
-                        relative_manifest,
-                        None,
-                        f"{package_name}: {vulnerability.get('summary') or vulnerability_id}",
-                        root,
-                    )
-                )
     return findings
 
 
@@ -201,15 +142,11 @@ def normalize_reports(
     semgrep = reports.get("semgrep")
     if isinstance(semgrep, dict):
         normalized.extend(_normalize_semgrep(semgrep, root))
-    bandit = reports.get("bandit")
-    if isinstance(bandit, dict):
-        normalized.extend(_normalize_bandit(bandit, root))
     gitleaks = reports.get("gitleaks")
     if isinstance(gitleaks, list):
-        normalized.extend(_normalize_gitleaks(gitleaks, root))
-    osv = reports.get("osv")
-    if isinstance(osv, dict):
-        normalized.extend(_normalize_osv(osv, root))
+        secret_findings = _normalize_gitleaks(gitleaks, root)
+    else:
+        secret_findings = []
 
     unique: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str | None, int | None]] = set()
@@ -221,7 +158,6 @@ def normalize_reports(
 
     mapping = load_nca_mapping()
     linked: list[dict[str, Any]] = []
-    other: list[dict[str, Any]] = []
     for finding in unique:
         cwe_key = str(finding["cwe"]) if finding["cwe"] is not None else ""
         entry = mapping.get(cwe_key)
@@ -232,17 +168,29 @@ def normalize_reports(
         ):
             linked.append(
                 {
-                    **finding,
+                    "cwe": finding["cwe"],
+                    "file": finding["file"],
+                    "line": finding["line"],
                     "nca_control": entry["control"],
                     "reason_ar": entry["reason_ar"],
                 }
             )
-        else:
-            other.append(finding)
+
+    unique_secrets: list[dict[str, Any]] = []
+    seen_secrets: set[tuple[str, str | None, int | None]] = set()
+    for finding in secret_findings:
+        key = (finding["rule_id"], finding["file"], finding["line"])
+        if key not in seen_secrets:
+            seen_secrets.add(key)
+            unique_secrets.append(finding)
 
     return {
-        "tools": tools,
+        "tools": {
+            name: tools[name]
+            for name in ("semgrep", "gitleaks")
+            if name in tools
+        },
         "linked_findings": linked,
-        "other_findings": other,
+        "secrets_findings": unique_secrets,
         "disclaimer_ar": DISCLAIMER_AR,
     }

@@ -39,7 +39,7 @@ def test_valid_zip_returns_relative_file_list():
     assert body["status"] == "ok"
     assert body["fileCount"] == 2
     assert body["files"] == ["logs/access.log", "notes.txt"]
-    assert set(body["tools"]) == {"semgrep", "bandit", "gitleaks", "osv"}
+    assert set(body["tools"]) == {"semgrep", "gitleaks"}
 
 
 @pytest.mark.parametrize("member_name", ["../outside.txt", "folder/../../outside.txt"])

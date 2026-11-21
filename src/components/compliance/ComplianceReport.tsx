@@ -1,4 +1,11 @@
-import type { ScanApiResponse, ScanFinding } from '../../services/scanApi';
+import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import type {
+  ScanApiResponse,
+  ScanFinding,
+  SecretFinding,
+  ScanToolName,
+} from '../../services/scanApi';
 
 interface ScanReportProps {
   result: ScanApiResponse;
@@ -7,241 +14,320 @@ interface ScanReportProps {
 }
 
 const CONTROLS = [
-  {
-    id: '1-6-3-1',
-    domain: 'الأمن السيبراني ضمن إدارة المشاريع',
-    title: 'استخدام معايير التطوير الآمن للتطبيقات (Secure Coding Standards)',
-  },
-  {
-    id: '2-8-3-1',
-    domain: 'التشفير',
-    title: 'معايير أنظمة وحلول التشفير المعتمدة والقيود المطبقة عليها (تقنياً وتنظيمياً)',
-  },
-  {
-    id: '2-8-3-2',
-    domain: 'إدارة مفاتيح التشفير',
-    title: 'الإدارة الآمنة لمفاتيح التشفير خلال عمليات دورة حياتها',
-  },
+  { id: '1-6-3-1', title: 'التطوير الآمن للتطبيقات' },
+  { id: '2-8-3-1', title: 'معايير التشفير المعتمدة' },
+  { id: '2-8-3-2', title: 'إدارة مفاتيح التشفير' },
 ] as const;
 
-const VULNERABILITIES: Record<number, { arabic: string; english: string; fix: string }> = {
+const VULNERABILITIES: Record<number, { name: ReactNode; remediation: ReactNode }> = {
   89: {
-    arabic: 'حقن SQL',
-    english: 'SQL Injection',
-    fix: 'استخدام استعلامات بمعاملات (Parameterized Queries).',
+    name: <>حقن <bdi dir="ltr">SQL</bdi></>,
+    remediation: <>استخدام استعلامات بمعاملات (<bdi dir="ltr" className="scan-code">Parameterized Queries</bdi>).</>,
   },
   79: {
-    arabic: 'البرمجة عبر المواقع',
-    english: 'Cross-Site Scripting (XSS)',
-    fix: 'استخدام textContent أو ترميز المخرجات بدل innerHTML.',
+    name: 'البرمجة عبر المواقع',
+    remediation: <>استخدام <bdi dir="ltr" className="scan-code">textContent</bdi> أو ترميز المخرجات بدل <bdi dir="ltr" className="scan-code">innerHTML</bdi>.</>,
   },
   78: {
-    arabic: 'حقن أوامر نظام التشغيل',
-    english: 'OS Command Injection',
-    fix: 'استخدام subprocess بقائمة وسائط دون shell وتجنب os.system.',
+    name: 'حقن أوامر نظام التشغيل',
+    remediation: <>استخدام <bdi dir="ltr" className="scan-code">subprocess</bdi> بقائمة وسائط دون <bdi dir="ltr" className="scan-code">shell</bdi> وتجنب <bdi dir="ltr" className="scan-code">os.system</bdi>.</>,
   },
   22: {
-    arabic: 'اجتياز المسار',
-    english: 'Path Traversal',
-    fix: 'حل المسار (resolve) ثم التحقق من أنه داخل المجلد المسموح.',
+    name: 'اجتياز المسار',
+    remediation: <>حل المسار (<bdi dir="ltr" className="scan-code">resolve</bdi>) ثم التحقق من أنه داخل المجلد المسموح.</>,
   },
   94: {
-    arabic: 'حقن التعليمات البرمجية',
-    english: 'Code Injection',
-    fix: 'تجنب exec/eval واستخدام ast.literal_eval للبيانات.',
+    name: 'حقن التعليمات البرمجية',
+    remediation: <>تجنب <bdi dir="ltr" className="scan-code">exec</bdi>/<bdi dir="ltr" className="scan-code">eval</bdi> واستخدام <bdi dir="ltr" className="scan-code">ast.literal_eval</bdi> للبيانات.</>,
   },
   327: {
-    arabic: 'استخدام خوارزمية تشفير ضعيفة',
-    english: 'Use of a Broken or Risky Cryptographic Algorithm',
-    fix: 'استخدام خوارزمية معتمدة مثل AES-GCM بدل DES/ECB.',
+    name: 'استخدام خوارزمية تشفير ضعيفة',
+    remediation: <>استخدام خوارزمية معتمدة مثل <bdi dir="ltr" className="scan-code">AES-GCM</bdi> بدل <bdi dir="ltr" className="scan-code">DES/ECB</bdi>.</>,
   },
   321: {
-    arabic: 'مفتاح تشفير مكتوب داخل الكود',
-    english: 'Use of Hard-coded Cryptographic Key',
-    fix: 'تحميل المفتاح من مدير أسرار أو متغير بيئة بدل كتابته في الكود.',
+    name: 'مفتاح تشفير مكتوب داخل الكود',
+    remediation: 'تحميل المفتاح من مدير أسرار أو متغير بيئة بدل تضمينه في الكود.',
   },
 };
 
-const TOOL_LABELS: Record<string, string> = {
+const TOOL_LABELS: Record<ScanToolName, string> = {
   semgrep: 'Semgrep',
-  bandit: 'Bandit',
   gitleaks: 'Gitleaks',
-  osv: 'OSV-Scanner',
 };
 
-const OTHER_TOOL_ORDER = ['gitleaks', 'osv', 'bandit', 'other'] as const;
+const DETECTION_TYPE_LABELS: Record<string, ReactNode> = {
+  'generic-api-key': <>مفتاح <bdi dir="ltr">API</bdi> محتمل</>,
+  'private-key': 'مفتاح خاص',
+  'aws-access-token': <>رمز وصول <bdi dir="ltr">AWS</bdi></>,
+  'github-pat': <>رمز وصول <bdi dir="ltr">GitHub</bdi></>,
+  'password-in-url': 'كلمة مرور ضمن رابط',
+};
 
-function toolLabel(tool: string): string {
-  return TOOL_LABELS[tool] ?? tool;
+interface FindingDetailsGroup {
+  key: string;
+  cwe: number;
+  name: ReactNode;
+  remediation: ReactNode | null;
+  reason: string;
+  lines: Array<number | null>;
+  findings: ScanFinding[];
 }
 
-function findingLocation(finding: ScanFinding) {
-  if (finding.file && finding.line !== null) return `${finding.file} · ${finding.line}`;
-  if (finding.file) return finding.file;
-  if (finding.line !== null) return String(finding.line);
-  return null;
+interface FileGroup {
+  path: string | null;
+  details: FindingDetailsGroup[];
 }
 
-function mergedBanditFindings(finding: ScanFinding, other: ScanFinding[]): ScanFinding[] {
-  if (!finding.file || finding.line === null) return [];
-  return other.filter((candidate) =>
-    candidate.tool === 'bandit'
-    && candidate.file === finding.file
-    && candidate.line === finding.line,
-  );
+interface ControlGroup {
+  id: string;
+  title: string;
+  order: number;
+  files: FileGroup[];
 }
 
-function ControlFindingCard({ finding, banditMatches }: {
-  finding: ScanFinding;
-  banditMatches: ScanFinding[];
+function groupFindings(findings: ScanFinding[]): ControlGroup[] {
+  const controls = new Map<string, {
+    id: string;
+    title: string;
+    order: number;
+    files: Map<string, { path: string | null; details: Map<string, FindingDetailsGroup> }>;
+  }>();
+
+  findings.forEach((finding) => {
+    const knownControl = CONTROLS.find((control) => control.id === finding.nca_control);
+    const order = knownControl ? CONTROLS.indexOf(knownControl) : CONTROLS.length;
+    const control = controls.get(finding.nca_control) ?? {
+      id: finding.nca_control,
+      title: knownControl?.title ?? 'ضابط أمني',
+      order,
+      files: new Map(),
+    };
+    controls.set(finding.nca_control, control);
+
+    const fileKey = finding.file ?? '\u0000unknown';
+    const file = control.files.get(fileKey) ?? {
+      path: finding.file,
+      details: new Map(),
+    };
+    control.files.set(fileKey, file);
+
+    const vulnerability = VULNERABILITIES[finding.cwe];
+    const detailKey = JSON.stringify([finding.cwe, finding.reason_ar]);
+    const detail = file.details.get(detailKey) ?? {
+      key: detailKey,
+      cwe: finding.cwe,
+      name: vulnerability?.name ?? 'مؤشر أمني',
+      remediation: vulnerability?.remediation ?? null,
+      reason: finding.reason_ar,
+      lines: [],
+      findings: [],
+    };
+    detail.findings.push(finding);
+    if (!detail.lines.includes(finding.line)) detail.lines.push(finding.line);
+    file.details.set(detailKey, detail);
+  });
+
+  return [...controls.values()]
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    .map((control) => ({
+      id: control.id,
+      title: control.title,
+      order: control.order,
+      files: [...control.files.values()]
+        .sort((a, b) => (a.path ?? '').localeCompare(b.path ?? ''))
+        .map((file) => ({
+          path: file.path,
+          details: [...file.details.values()]
+            .sort((a, b) => a.cwe - b.cwe || a.key.localeCompare(b.key))
+            .map((detail) => ({
+              ...detail,
+              lines: detail.lines.sort((a, b) => {
+                if (a === null) return b === null ? 0 : 1;
+                if (b === null) return -1;
+                return a - b;
+              }),
+            })),
+        })),
+    }));
+}
+
+function FindingCard({ detail, controlId }: {
+  detail: FindingDetailsGroup;
+  controlId: string;
 }) {
-  const vulnerability = finding.cwe === null ? undefined : VULNERABILITIES[finding.cwe];
-  const location = findingLocation(finding);
+  const lineNumbers = detail.lines.filter((line): line is number => line !== null);
+  const hasUnknownLine = lineNumbers.length !== detail.lines.length;
+
   return (
-    <article className="scan-finding-card" data-control-finding={finding.nca_control}>
+    <article
+      className="scan-finding-card"
+      data-control-finding={controlId}
+      data-finding-count={detail.findings.length}
+    >
       <header className="scan-finding-header">
-        <h4>{vulnerability?.arabic ?? 'مؤشر أمني'}</h4>
-        <span>{vulnerability?.english ?? 'Security finding'}</span>
+        <h5>{detail.name}</h5>
+        <small className="scan-cwe-tag"><bdi dir="ltr">CWE-{detail.cwe}</bdi></small>
       </header>
-      <dl className="scan-finding-details">
-        {location && <div><dt>الموقع</dt><dd><bdi dir="ltr">{location}</bdi></dd></div>}
-        <div><dt>الأداة</dt><dd>{[finding.tool, ...banditMatches.map((match) => match.tool).filter((tool, index, all) => all.indexOf(tool) === index)].map(toolLabel).join('، ')}</dd></div>
-        {finding.cwe !== null && <div><dt>CWE</dt><dd><bdi dir="ltr">CWE-{finding.cwe}</bdi></dd></div>}
-        {finding.nca_control && <div><dt>الضابط</dt><dd><bdi dir="ltr">{finding.nca_control}</bdi></dd></div>}
-      </dl>
-      {banditMatches.length > 0 && <p className="scan-duplicate-note">اكتشفتها أيضًا: Bandit</p>}
-      {finding.reason_ar && (
-        <p className="scan-reason"><strong>سبب الربط:</strong> {finding.reason_ar}</p>
+      <p className="scan-lines">
+        <strong>الأسطر:</strong>{' '}
+        {lineNumbers.length > 0 && <bdi dir="ltr">{lineNumbers.join('، ')}</bdi>}
+        {hasUnknownLine && <span>{lineNumbers.length > 0 ? '، ' : ''}غير محدد</span>}
+      </p>
+      <p className="scan-reason"><strong>سبب الربط:</strong> <span dir="auto">{detail.reason}</span></p>
+      {detail.remediation && (
+        <p className="scan-fix"><strong>الإجراء المقترح:</strong> {detail.remediation}</p>
       )}
-      {vulnerability && <p className="scan-fix"><strong>الإجراء المقترح:</strong> {vulnerability.fix}</p>}
     </article>
   );
 }
 
-function OtherFinding({ finding }: { finding: ScanFinding }) {
-  const location = findingLocation(finding);
+function SensitiveFinding({ finding }: { finding: SecretFinding }) {
+  const detectionType = DETECTION_TYPE_LABELS[finding.rule_id];
   return (
-    <li className="scan-other-finding">
-      <strong>{toolLabel(finding.tool)}</strong>
-      {finding.rule_id && <bdi dir="ltr" className="scan-other-rule">{finding.rule_id}</bdi>}
-      {finding.cwe !== null && <bdi dir="ltr">CWE-{finding.cwe}</bdi>}
-      {location && <bdi dir="ltr" className="scan-other-location">{location}</bdi>}
-      {finding.message && <p>{finding.message}</p>}
+    <li className="scan-secret-finding">
+      <dl>
+        <div>
+          <dt>الملف</dt>
+          <dd>{finding.file ? <bdi dir="ltr">{finding.file}</bdi> : 'غير محدد'}</dd>
+        </div>
+        <div>
+          <dt>السطر</dt>
+          <dd>{finding.line === null ? 'غير محدد' : <bdi dir="ltr">{finding.line}</bdi>}</dd>
+        </div>
+        <div>
+          <dt>نوع البيانات المكتشفة</dt>
+          <dd>{detectionType ?? <bdi dir="ltr">{finding.rule_id}</bdi>}</dd>
+        </div>
+      </dl>
     </li>
   );
 }
 
 export default function ComplianceReport({ result, zipName, scannedAt }: ScanReportProps) {
-  const toolEntries = Object.entries(result.tools);
-  const failedTools = toolEntries.filter(([, item]) => item.status !== 'ok' && item.status !== 'skipped');
-  const statusLabel = failedTools.length ? 'جزئي' : 'مكتمل';
-  const mergedMatches = new Map<ScanFinding, ScanFinding[]>();
-  const mergedBanditSet = new Set<ScanFinding>();
+  const groupedFindings = groupFindings(result.linked_findings);
+  const secretsDetailsRef = useRef<HTMLDetailsElement>(null);
+  const secretsWasOpen = useRef<boolean | null>(null);
+  const scannerEntries = Object.entries(result.tools) as Array<[ScanToolName, { status: string; message: string }]>;
+  const incompleteScanners = scannerEntries.filter(([, tool]) =>
+    tool.status === 'failed' || tool.status === 'timeout',
+  );
+  const semgrepComplete = result.tools.semgrep.status === 'ok';
+  const allScansComplete = scannerEntries.every(([, tool]) => tool.status === 'ok');
+  const statusLabel = allScansComplete ? 'مكتمل' : semgrepComplete ? 'جزئي' : 'غير مكتمل';
+  const statusValue = allScansComplete ? 'complete' : semgrepComplete ? 'partial' : 'incomplete';
 
-  for (const finding of result.linked_findings) {
-    const matches = mergedBanditFindings(finding, result.other_findings);
-    mergedMatches.set(finding, matches);
-    matches.forEach((match) => mergedBanditSet.add(match));
-  }
-  const remainingOtherFindings = result.other_findings.filter((finding) => !mergedBanditSet.has(finding));
-  const otherGroups = new Map<string, ScanFinding[]>();
-  for (const finding of remainingOtherFindings) {
-    const group = OTHER_TOOL_ORDER.includes(finding.tool as (typeof OTHER_TOOL_ORDER)[number])
-      ? finding.tool
-      : 'other';
-    otherGroups.set(group, [...(otherGroups.get(group) ?? []), finding]);
-  }
+  useEffect(() => {
+    const details = secretsDetailsRef.current;
+    if (!details) return undefined;
+
+    const openSensitiveSectionForPrint = () => {
+      if (secretsWasOpen.current === null) secretsWasOpen.current = details.open;
+      details.open = true;
+    };
+    const restoreSensitiveSection = () => {
+      if (secretsWasOpen.current !== null) {
+        details.open = secretsWasOpen.current;
+        secretsWasOpen.current = null;
+      }
+    };
+
+    window.addEventListener('beforeprint', openSensitiveSectionForPrint);
+    window.addEventListener('afterprint', restoreSensitiveSection);
+    return () => {
+      window.removeEventListener('beforeprint', openSensitiveSectionForPrint);
+      window.removeEventListener('afterprint', restoreSensitiveSection);
+    };
+  }, [result.secrets_findings.length]);
 
   return (
     <article className="compliance-report scan-report" dir="rtl" aria-labelledby="compliance-report-title">
       <header className="compliance-report-header scan-report-header">
         <div>
-          <span className="compliance-report-brand">تقصّي <bdi dir="ltr">TAQASSI</bdi></span>
-          <h2 id="compliance-report-title">تقرير نتائج فحص الكود</h2>
+          <h2 id="compliance-report-title">فحص أمان الكود</h2>
+          <p className="scan-report-description">
+            يفحص ملفات <bdi dir="ltr">Python</bdi>، ويكشف <bdi dir="ltr">XSS</bdi> في <bdi dir="ltr">JavaScript</bdi>
+          </p>
         </div>
       </header>
 
       <section className="compliance-report-section scan-info" aria-labelledby="scan-info-heading">
-        <h3 id="scan-info-heading">معلومات الفحص</h3>
+        <h3 id="scan-info-heading">ملخص الفحص</h3>
         <dl className="scan-info-grid">
-          <div><dt>ملف ZIP</dt><dd><bdi dir="ltr">{zipName}</bdi></dd></div>
-          <div><dt>تاريخ الفحص</dt><dd><time dateTime={scannedAt}>{new Date(scannedAt).toLocaleString('ar-SA')}</time></dd></div>
+          <div><dt>ملف <bdi dir="ltr">ZIP</bdi></dt><dd><bdi dir="ltr">{zipName}</bdi></dd></div>
+          <div><dt>تاريخ الفحص</dt><dd><time dateTime={scannedAt}>{new Date(scannedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd></div>
           <div><dt>عدد الملفات</dt><dd>{result.fileCount}</dd></div>
-          <div><dt>حالة الفحص</dt><dd><strong className="scan-status" data-status={failedTools.length ? 'partial' : 'complete'}>{statusLabel}</strong></dd></div>
+          <div><dt>حالة الفحص</dt><dd><strong className="scan-status" data-status={statusValue}>{statusLabel}</strong></dd></div>
         </dl>
-        {failedTools.length > 0 && (
+        {incompleteScanners.length > 0 && (
           <p className="scan-partial-tools">
-            الأدوات التي لم تكتمل: {failedTools.map(([tool]) => toolLabel(tool)).join('، ')}
+            تعذّر إكمال الفحص بواسطة{' '}
+            {incompleteScanners.map(([tool], index) => (
+              <span key={tool}>
+                {index > 0 ? '، ' : ''}
+                <bdi dir="ltr">{TOOL_LABELS[tool]}</bdi>
+              </span>
+            ))}
+            .
           </p>
         )}
-        <ul className="scan-tool-status-list" aria-label="حالة أدوات الفحص">
-          {toolEntries.map(([tool, item]) => (
-            <li key={tool}>
-              <span>{toolLabel(tool)}</span>
-              <strong data-status={item.status}>{item.status === 'ok' ? 'اكتمل' : item.status === 'skipped' ? 'لم يُفحص' : item.status === 'timeout' ? 'انتهت المهلة' : 'تعذّر'}</strong>
-              {tool === 'osv' && item.status === 'skipped' && (
-                <small>لم يُفحص: لا يوجد ملف requirements</small>
-              )}
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section className="compliance-report-section" aria-labelledby="linked-findings-heading">
-        <h3 id="linked-findings-heading">النتائج المرتبطة بضوابط NCA</h3>
-        <div className="scan-controls">
-          {CONTROLS.map((control) => {
-            const findings = result.linked_findings.filter((finding) => finding.nca_control === control.id);
-            return (
+        <h3 id="linked-findings-heading">المؤشرات المرتبطة بضوابط <bdi dir="ltr">NCA</bdi></h3>
+        {groupedFindings.length === 0 ? (
+          <p className="compliance-empty">
+            {semgrepComplete
+              ? <span dir="auto">لم تُسجَّل نتائج مرتبطة بضوابط NCA ضمن الأنواع المغطاة في هذا الفحص.</span>
+              : <>تعذّر إكمال فحص <bdi dir="ltr">Semgrep</bdi>، لذا لا تتوفر نتيجة مكتملة.</>}
+          </p>
+        ) : (
+          <div className="scan-controls">
+            {groupedFindings.map((control) => (
               <section className="scan-control-section" key={control.id} data-control-section={control.id}>
                 <header className="scan-control-heading">
                   <bdi dir="ltr">{control.id}</bdi>
-                  <h4>{control.domain}</h4>
-                  <p>«{control.title}»</p>
+                  <h4>{control.title}</h4>
                 </header>
-                {findings.length === 0 ? (
-                  <p className="compliance-empty">لم تُسجَّل نتائج مرتبطة بهذا الضابط ضمن الأنواع المغطاة في هذا الفحص.</p>
-                ) : (
-                  <div className="scan-findings">
-                    {findings.map((finding, index) => (
-                      <ControlFindingCard
-                        key={`${finding.tool}-${finding.rule_id}-${finding.file}-${finding.line}-${index}`}
-                        finding={finding}
-                        banditMatches={mergedMatches.get(finding) ?? []}
-                      />
-                    ))}
-                  </div>
-                )}
+                {control.files.map((file) => (
+                  <section className="scan-file-group" key={file.path ?? 'unknown'}>
+                    <h5>الملف</h5>
+                    <p>{file.path ? <bdi dir="ltr">{file.path}</bdi> : 'غير محدد'}</p>
+                    <div className="scan-findings">
+                      {file.details.map((detail) => (
+                        <FindingCard key={detail.key} detail={detail} controlId={control.id} />
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </section>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="compliance-report-section scan-other-section" data-section="other-findings" aria-labelledby="other-findings-heading">
-        <h3 id="other-findings-heading">نتائج أمنية أخرى</h3>
-        <p>هذه النتائج غير مرتبطة بأي ضابط من ضوابط NCA.</p>
-        {remainingOtherFindings.length === 0 ? (
-          <p className="compliance-empty">لم تُسجَّل نتائج أمنية أخرى.</p>
-        ) : (
-          <div className="scan-other-groups">
-            {OTHER_TOOL_ORDER.map((tool) => {
-              const findings = otherGroups.get(tool) ?? [];
-              if (findings.length === 0) return null;
-              return (
-                <section className="scan-other-group" key={tool} data-tool-group={tool}>
-                  <h4>{tool === 'other' ? 'أدوات أخرى' : toolLabel(tool)}</h4>
-                  <ul>{findings.map((finding, index) => (
-                    <OtherFinding key={`${tool}-${finding.rule_id}-${finding.file}-${finding.line}-${index}`} finding={finding} />
-                  ))}</ul>
-                </section>
-              );
-            })}
+            ))}
           </div>
         )}
       </section>
 
-      <footer className="compliance-disclaimer">{result.disclaimer_ar}</footer>
+      {result.secrets_findings.length > 0 && (
+        <section className="compliance-report-section scan-secrets-section" aria-labelledby="secrets-findings-heading">
+          <details ref={secretsDetailsRef} className="scan-secrets-details" dir="rtl">
+            <summary id="secrets-findings-heading">
+              مؤشرات بيانات حساسة في الكود
+              <span className="scan-secret-count">{result.secrets_findings.length}</span>
+            </summary>
+            <p className="scan-secrets-note">
+              تشير هذه النتائج إلى احتمال وجود بيانات حساسة داخل الكود، وتحتاج إلى مراجعة للتأكد منها.
+            </p>
+            <ul className="scan-secrets-list">
+              {result.secrets_findings.map((finding, index) => (
+                <SensitiveFinding
+                  key={`${finding.rule_id}-${finding.file}-${finding.line}-${index}`}
+                  finding={finding}
+                />
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
+
+      <footer className="compliance-disclaimer" dir="auto">{result.disclaimer_ar}</footer>
     </article>
   );
 }

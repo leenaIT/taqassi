@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import json
 import importlib.util
-import math
 import os
 import signal
 import stat
 import sysconfig
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
@@ -25,7 +23,7 @@ SCANNER_ENV = {
     "SEMGREP_SEND_METRICS": "off",
 }
 SEMGREP_HELPERS = ("semgrep", "pysemgrep", "python3", "python", "git", "sh", "uname")
-TOOL_NAMES = ("semgrep", "bandit", "gitleaks", "osv")
+TOOL_NAMES = ("semgrep", "gitleaks")
 UNTRUSTED_CONFIG_NAMES = frozenset({
     ".semgrepignore", ".gitleaks.toml", ".gitleaksignore",
     "osv-scanner.toml", ".bandit", "pyproject.toml", "setup.cfg", "tox.ini",
@@ -73,13 +71,12 @@ def _prepare_scanner_environment(output_dir: Path) -> dict[str, str]:
     # Replit installs packages outside the interpreter's system purelib directory.
     # Resolve trusted installed packages instead of inheriting an arbitrary PYTHONPATH.
     package_paths = [sysconfig.get_paths()["purelib"]]
-    for package in ("semgrep", "bandit"):
-        spec = importlib.util.find_spec(package)
-        if spec and spec.submodule_search_locations:
-            package_paths.extend(
-                str(Path(location).resolve().parent)
-                for location in spec.submodule_search_locations
-            )
+    spec = importlib.util.find_spec("semgrep")
+    if spec and spec.submodule_search_locations:
+        package_paths.extend(
+            str(Path(location).resolve().parent)
+            for location in spec.submodule_search_locations
+        )
 
     environment = {
         "PATH": str(helper_dir),
@@ -160,31 +157,20 @@ def _run_report(
         valid = isinstance(report, dict) and isinstance(report.get("results"), list)
         has_errors = bool(report.get("errors")) if isinstance(report, dict) else True
         allowed_exit_codes = {0}
-    elif tool == "bandit":
-        valid = (
-            isinstance(report, dict)
-            and isinstance(report.get("results"), list)
-            and isinstance(report.get("errors"), list)
-        )
-        has_errors = bool(report.get("errors")) if isinstance(report, dict) else True
-        allowed_exit_codes = {0, 1}
     elif tool == "gitleaks":
         valid = isinstance(report, list)
         has_errors = False
         allowed_exit_codes = {0, 1}
     else:
-        valid = isinstance(report, dict) and isinstance(report.get("results"), list)
-        has_errors = False
-        allowed_exit_codes = {0, 1}
+        return "failed", "Unsupported scanner.", None
 
     if not valid:
         return "failed", f"{tool} JSON report had an unexpected format.", None
     if exit_code not in allowed_exit_codes or has_errors:
         return "failed", f"{tool} exited unsuccessfully (code {exit_code}).", report
-    if tool in {"bandit", "gitleaks", "osv"} and exit_code == 1:
-        # These tools use exit code 1 when their JSON report contains findings.
-        has_findings = bool(report) if tool == "gitleaks" else bool(report.get("results"))
-        if not has_findings:
+    if tool == "gitleaks" and exit_code == 1:
+        # Gitleaks uses exit code 1 when its JSON report contains findings.
+        if not report:
             return "failed", f"{tool} exited unsuccessfully (code 1).", report
     return "ok", "", report
 
@@ -204,13 +190,6 @@ def _run_one_tool(
             "--json", "--output", str(report_path), str(project_root),
         ]
         status, message, report = _run_report(tool, command, report_path, environment)
-    elif tool == "bandit":
-        report_path = output_dir / "bandit.json"
-        command = [
-            shutil.which("bandit") or "bandit",
-            "-r", str(project_root), "-f", "json", "-o", str(report_path),
-        ]
-        status, message, report = _run_report(tool, command, report_path, environment)
     elif tool == "gitleaks":
         report_path = output_dir / "gitleaks.json"
         command = [
@@ -220,44 +199,7 @@ def _run_one_tool(
         ]
         status, message, report = _run_report(tool, command, report_path, environment)
     else:
-        manifests = sorted(project_root.rglob("requirements*.txt"))
-        if not manifests:
-            return "skipped", {"status": "skipped", "message": "No supported requirements manifest was found."}, None
-        reports: list[dict[str, Any]] = []
-        deadline = time.monotonic() + SCANNER_TIMEOUT_SECONDS
-        for index, manifest in enumerate(manifests):
-            remaining = math.ceil(deadline - time.monotonic())
-            if remaining <= 0:
-                return "timeout", {
-                    "status": "timeout",
-                    "message": f"Scanner exceeded the {SCANNER_TIMEOUT_SECONDS}-second limit.",
-                }, (
-                    {"results": [r for report_data in reports for r in report_data.get("results", [])]}
-                    if reports else None
-                )
-            report_path = output_dir / f"osv-{index}.json"
-            command = [
-                shutil.which("osv-scanner") or "osv-scanner",
-                "scan", "source", "--lockfile", str(manifest),
-                "--no-resolve", "--no-call-analysis=all", "--format", "json",
-                "--output", str(report_path),
-            ]
-            status, message, report = _run_report(
-                tool,
-                command,
-                report_path,
-                environment,
-                timeout_seconds=remaining,
-            )
-            if report is not None:
-                reports.append(report)
-            if status != "ok":
-                return status, {"status": status, "message": message}, (
-                    {"results": [r for report_data in reports for r in report_data.get("results", [])]}
-                    if reports else None
-                )
-        report = {"results": [r for report_data in reports for r in report_data.get("results", [])]}
-        return "ok", {"status": "ok", "message": ""}, report
+        return "failed", {"status": "failed", "message": "Unsupported scanner."}, None
 
     return status, {"status": status, "message": message}, report
 

@@ -34,17 +34,21 @@ export default function ComplianceAnalyzer() {
 
   return (
     <main className="page-shell compliance-page" dir="rtl">
-      <header className="page-heading no-print">
-        <span className="compliance-kicker">ECC-2:2024</span>
-        <h1>فحص أمان الكود</h1>
-        <p className="muted">ارفع مشروعًا مضغوطًا لمراجعة مؤشرات أمنية محددة.</p>
-      </header>
+      {!completedScan && (
+        <header className="page-heading no-print">
+          <span className="compliance-kicker"><bdi dir="ltr">ECC-2:2024</bdi></span>
+          <h1>فحص أمان الكود</h1>
+          <p className="muted">
+            يفحص ملفات <bdi dir="ltr">Python</bdi>، ويكشف <bdi dir="ltr">XSS</bdi> في <bdi dir="ltr">JavaScript</bdi>
+          </p>
+        </header>
+      )}
 
       {!completedScan && (
         <section className="panel compliance-upload compliance-upload-controls no-print" aria-label="رفع مشروع">
           <p className="privacy-badge">سيُرسل الكود إلى خادم تقصّي للفحص، ويُحذف من الخادم بعد المعالجة.</p>
           <label className="compliance-file-picker" htmlFor="project-zip">
-            <span>اختر ملف ZIP</span>
+            <span>اختر ملف <bdi dir="ltr">ZIP</bdi></span>
             <input
               id="project-zip"
               type="file"
@@ -65,7 +69,7 @@ export default function ComplianceAnalyzer() {
               <p>جارٍ رفع الملف وفحصه على الخادم...</p>
             </div>
           )}
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert" dir="auto">{error}</p>}
         </section>
       )}
 

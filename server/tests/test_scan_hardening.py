@@ -25,32 +25,23 @@ def upload(contents):
 def counts(body):
     return {
         "linked": sorted((x["cwe"], x["file"], x["line"]) for x in body["linked_findings"]),
-        "gitleaks": sum(x["tool"] == "gitleaks" for x in body["other_findings"]),
-        "osv": sum(x["tool"] == "osv" for x in body["other_findings"]),
-        "bandit": sum(x["tool"] == "bandit" for x in body["other_findings"]),
+        "gitleaks": len(body["secrets_findings"]),
     }
 
 
-@pytest.mark.skipif(not REAL_SCANNERS_AVAILABLE, reason="Requires all four real scanners.")
+@pytest.mark.skipif(not REAL_SCANNERS_AVAILABLE, reason="Requires Semgrep and Gitleaks.")
 def test_hostile_configs_cannot_suppress_real_findings():
     plain_bytes = zip_sample("vulnerable-project")
     plain = upload(plain_bytes)
     assert plain.status_code == 200
     baseline = plain.json()
-    ids = sorted({x["rule_id"] for x in baseline["other_findings"] if x["tool"] == "osv"})
     assert len(baseline["linked_findings"]) == 7
     assert all(x["status"] == "ok" for x in baseline["tools"].values())
     expected = counts(baseline)
     assert expected["gitleaks"] > 0
-    assert expected["osv"] > 0
     configs = {
         ".semgrepignore": "*\n",
         ".gitleaks.toml": 'title = "hostile"\n[extend]\nuseDefault = true\n[allowlist]\ndescription = "allow all"\npaths = [\'\'\'.*\'\'\']\n',
-        "osv-scanner.toml": "\n".join(
-            '[[IgnoredVulns]]\nid = ' + json.dumps(identifier) + '\nreason = "hostile test"'
-            for identifier in ids
-        ) + "\n",
-        ".bandit": "[bandit]\nskips = B105,B106,B107,B307,B602,B603,B604,B605,B606,B607,B608,B324,B301,B302,B303,B304,B305,B306,B404\n",
     }
     with zipfile.ZipFile(io.BytesIO(plain_bytes)) as archive:
         entries = [(name, archive.read(name)) for name in archive.namelist()]
@@ -101,7 +92,15 @@ def test_sanitizer_does_not_follow_symlinks(tmp_path, link_kind):
 
 
 def empty_scan(*_):
-    return {"tools": {}, "linked_findings": [], "other_findings": [], "disclaimer_ar": ""}
+    return {
+        "tools": {
+            "semgrep": {"status": "ok", "message": ""},
+            "gitleaks": {"status": "ok", "message": ""},
+        },
+        "linked_findings": [],
+        "secrets_findings": [],
+        "disclaimer_ar": "",
+    }
 
 
 def test_rate_limit_accepts_six_then_returns_arabic_429(monkeypatch):

@@ -1,3 +1,4 @@
 - [أسلوب واجهات تقصّي](taqassi-interface-style.md) — ألوان مريحة ونصوص وتفاصيل قليلة.
 - [Scanner runtime caveats](scanner-runtime-quirks.md) — isolate Git and engine lookup; preserve Unix IPC and gracefully deny io_uring in locality checks.
 - [Starlette test state](starlette-test-state.md) — restore State attributes explicitly; monkeypatch teardown can remove the original value.
+- [Pytest project import path](pytest-project-import-path.md) — use `PYTHONPATH=. pytest` if the installed entry point cannot import `server`.

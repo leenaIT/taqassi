@@ -15,7 +15,7 @@ def scanner_versions() -> dict:
     tools = {}
     with tempfile.TemporaryDirectory(prefix="taqassi-health-") as directory:
         environment = _prepare_scanner_environment(Path(directory))
-        for name in ("semgrep", "bandit", "gitleaks", "osv-scanner"):
+        for name in ("semgrep", "gitleaks"):
             executable = shutil.which(name)
             status, version = "unavailable", None
             if executable:

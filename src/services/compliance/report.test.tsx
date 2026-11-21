@@ -1,16 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import ComplianceReport from '../../components/compliance/ComplianceReport';
-import type { ScanApiResponse, ScanFinding } from '../scanApi';
+import type {
+  ScanApiResponse,
+  ScanFinding,
+  SecretFinding,
+} from '../scanApi';
 
 function finding(overrides: Partial<ScanFinding> = {}): ScanFinding {
   return {
-    tool: 'semgrep',
-    rule_id: 'server.scan.taqassi-sql-injection',
     cwe: 89,
     file: 'src/routes.ts',
     line: 7,
-    message: 'A concatenated query is passed to execute.',
     nca_control: '1-6-3-1',
     reason_ar: 'سبب ربط تجريبي وصل من API.',
     ...overrides,
@@ -23,12 +24,10 @@ function response(overrides: Partial<ScanApiResponse> = {}): ScanApiResponse {
     fileCount: 3,
     tools: {
       semgrep: { status: 'ok', message: '' },
-      bandit: { status: 'ok', message: '' },
       gitleaks: { status: 'ok', message: '' },
-      osv: { status: 'ok', message: '' },
     },
     linked_findings: [finding()],
-    other_findings: [],
+    secrets_findings: [],
     disclaimer_ar: 'نص التنويه القادم من API.',
     ...overrides,
   };
@@ -40,107 +39,107 @@ function render(result: ScanApiResponse) {
   );
 }
 
-describe('Arabic scanner report', () => {
-  it('shows all three controls and the exact API reason in its linked card', () => {
+describe('Arabic code security report', () => {
+  it('groups mapped findings by control, file, CWE, and matching explanation', () => {
     const controls: Array<readonly [number, string]> = [
       ...[89, 79, 78, 22, 94].map((cwe) => [cwe, '1-6-3-1'] as const),
       [327, '2-8-3-1'],
       [321, '2-8-3-2'],
     ];
-    const linkedFindings = controls.map(([cwe, nca_control], index) => {
-      const exactReason = `سبب ربط CWE-${cwe} كما وصل من API.`;
-      return finding({
-        rule_id: `server.scan.taqassi-cwe-${cwe}`,
-        cwe,
-        file: `src/example-${cwe}.py`,
-        line: index + 1,
-        nca_control,
-        reason_ar: exactReason,
-      });
-    });
-    const html = render(response({ linked_findings: linkedFindings }));
-    expect(html.match(/data-control-finding/g)).toHaveLength(7);
-    controls.forEach(([cwe]) => expect(html).toContain(`سبب ربط CWE-${cwe} كما وصل من API.`));
-    expect(html).toContain('حقن SQL');
-    expect(html).toContain('SQL Injection');
-    expect(html).toContain('الأمن السيبراني ضمن إدارة المشاريع');
-    expect(html).toContain('استخدام معايير التطوير الآمن للتطبيقات (Secure Coding Standards)');
-    expect(html).toContain('التشفير');
-    expect(html).toContain('معايير أنظمة وحلول التشفير المعتمدة والقيود المطبقة عليها (تقنياً وتنظيمياً)');
-    expect(html).toContain('إدارة مفاتيح التشفير');
-    expect(html).toContain('الإدارة الآمنة لمفاتيح التشفير خلال عمليات دورة حياتها');
-  });
-
-  it('always renders the three controls and their non-compliance empty copy', () => {
-    const html = render(response({ linked_findings: [] }));
-    expect(html.match(/data-control-section/g)).toHaveLength(3);
-    expect(html.match(/لم تُسجَّل نتائج مرتبطة بهذا الضابط ضمن الأنواع المغطاة في هذا الفحص\./g)).toHaveLength(3);
-  });
-
-  it('shows API other findings only in the separate other-findings section', () => {
-    const message = 'Redacted credential pattern detected.';
-    const html = render(response({
-      linked_findings: [finding()],
-      other_findings: [finding({
-        tool: 'gitleaks',
-        rule_id: 'generic-api-key',
-        cwe: null,
-        file: 'config/example.txt',
-        line: null,
-        message,
-        nca_control: undefined,
-        reason_ar: undefined,
-      })],
+    const linkedFindings = controls.map(([cwe, nca_control], index) => finding({
+      cwe,
+      file: `src/example-${cwe}.py`,
+      line: index + 1,
+      nca_control,
+      reason_ar: `سبب ربط CWE-${cwe} كما وصل من API.`,
     }));
-    const otherSectionStart = html.indexOf('data-section="other-findings"');
-    expect(otherSectionStart).toBeGreaterThan(-1);
-    expect(html.indexOf(message)).toBeGreaterThan(otherSectionStart);
-    expect(html).toContain('نتائج أمنية أخرى');
-    const otherSection = html.slice(otherSectionStart);
-    expect(otherSection).not.toContain('CWE-');
-    expect(otherSection).not.toContain('config/example.txt ·');
+    const firstSqlFinding = linkedFindings[0];
+    linkedFindings.push(
+      finding({ ...firstSqlFinding, line: 8 }),
+      finding({ ...firstSqlFinding, line: 9, reason_ar: 'تفسير مختلف يجب أن يبقى منفصلًا.' }),
+    );
+
+    const html = render(response({ linked_findings: linkedFindings }));
+
+    expect(html.match(/data-control-section/g)).toHaveLength(3);
+    expect(html.match(/data-control-finding/g)).toHaveLength(8);
+    expect(html).toContain('data-finding-count="2"');
+    expect(html).toContain('1، 8');
+    expect(html).toContain('9');
+    expect(html).toContain('سبب ربط CWE-89 كما وصل من API.');
+    expect(html).toContain('تفسير مختلف يجب أن يبقى منفصلًا.');
+    expect(html).toContain('حقن <bdi dir="ltr">SQL</bdi>');
+    expect(html).toContain('CWE-89');
+    expect(html).toContain('التطوير الآمن للتطبيقات');
+    expect(html).toContain('معايير التشفير المعتمدة');
+    expect(html).toContain('إدارة مفاتيح التشفير');
+    expect(html).not.toContain('Semgrep');
+    expect(html).not.toContain('taqassi-');
+    expect(html).not.toContain('SQL Injection');
   });
 
-  it('marks a failed tool scan as partial and names the tool', () => {
+  it('shows the exact empty message only after a successful Semgrep scan', () => {
+    const html = render(response({ linked_findings: [] }));
+    expect(html.match(/لم تُسجَّل نتائج مرتبطة بضوابط NCA ضمن الأنواع المغطاة في هذا الفحص\./g)).toHaveLength(1);
+    expect(html).not.toContain('data-control-section');
+
+    const incomplete = render(response({
+      linked_findings: [],
+      tools: {
+        semgrep: { status: 'timeout', message: 'private scanner details' },
+        gitleaks: { status: 'ok', message: '' },
+      },
+    }));
+    expect(incomplete).toContain('تعذّر إكمال فحص');
+    expect(incomplete).toContain('Semgrep');
+    expect(incomplete).not.toContain('لم تُسجَّل نتائج مرتبطة بضوابط NCA');
+    expect(incomplete).not.toContain('private scanner details');
+    expect(incomplete).toContain('غير مكتمل');
+  });
+
+  it('keeps sensitive indicators collapsed and displays no secret values', () => {
+    const rawSecret = 'sensitive-value-sentinel';
+    const secrets = [
+      {
+        rule_id: 'generic-api-key',
+        file: 'config/settings.py',
+        line: 5,
+      },
+      {
+        rule_id: 'unmapped-secret-type',
+        file: 'src/token.py',
+        line: 9,
+        secret: rawSecret,
+      } as SecretFinding,
+    ];
+    const html = render(response({ secrets_findings: secrets }));
+
+    expect(html).toMatch(/<details class="scan-secrets-details" dir="rtl">/);
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).toContain('مؤشرات بيانات حساسة في الكود');
+    expect(html).toContain('نوع البيانات المكتشفة');
+    expect(html).toContain('مفتاح <bdi dir="ltr">API</bdi> محتمل');
+    expect(html).toContain('unmapped-secret-type');
+    expect(html).toContain('config/settings.py');
+    expect(html).toContain('src/token.py');
+    expect(html).toContain('تشير هذه النتائج إلى احتمال وجود بيانات حساسة داخل الكود، وتحتاج إلى مراجعة للتأكد منها.');
+    expect(html).not.toContain(rawSecret);
+    expect(html).not.toContain('Gitleaks');
+  });
+
+  it('names scanners only when they fail and shows the disclaimer verbatim', () => {
     const html = render(response({
       tools: {
         semgrep: { status: 'ok', message: '' },
-        bandit: { status: 'timeout', message: 'timed out' },
-        gitleaks: { status: 'ok', message: '' },
-        osv: { status: 'skipped', message: 'No manifest' },
+        gitleaks: { status: 'timeout', message: 'private scanner details' },
       },
     }));
+    expect(html).toContain('Gitleaks');
+    expect(html).not.toContain('Semgrep');
+    expect(html).not.toContain('private scanner details');
     expect(html).toContain('جزئي');
-    expect(html).toContain('Bandit');
-    expect(html).toContain('لم يُفحص: لا يوجد ملف requirements');
-  });
 
-  it('merges a same-file-and-line Bandit result into the linked card', () => {
-    const banditMessage = 'Bandit matched the same location.';
-    const html = render(response({
-      other_findings: [finding({
-        tool: 'bandit',
-        rule_id: 'B608',
-        cwe: 78,
-        message: banditMessage,
-        nca_control: undefined,
-        reason_ar: undefined,
-      })],
-    }));
-    expect(html).toContain('اكتشفتها أيضًا: Bandit');
-    expect(html).toContain('Semgrep، Bandit');
-    expect(html).not.toContain(banditMessage);
-  });
-
-  it('does not render a score, grade, or severity text', () => {
-    const html = render(response());
-    expect(html).not.toContain('%');
-    expect(html).not.toMatch(/grade|severity|خطورة|درجة/i);
-  });
-
-  it('displays the disclaimer exactly as received from the API', () => {
     const disclaimer = 'تنويه عربي من واجهة البرمجة، بالنص نفسه.';
-    const html = render(response({ disclaimer_ar: disclaimer }));
-    expect(html).toContain(disclaimer);
+    expect(render(response({ disclaimer_ar: disclaimer }))).toContain(disclaimer);
   });
 });

@@ -13,7 +13,7 @@ from server.scan.normalizer import load_nca_mapping, normalize_reports
 
 WORKSPACE = Path(__file__).resolve().parents[2]
 client = TestClient(scan_api.app)
-SCANNER_BINARIES = ("semgrep", "bandit", "gitleaks", "osv-scanner")
+SCANNER_BINARIES = ("semgrep", "gitleaks")
 REAL_SCANNERS_AVAILABLE = all(shutil.which(binary) for binary in SCANNER_BINARIES)
 REASON_TEXTS = {
     89: "ترتبط هذه النتيجة بمعايير التطوير الآمن للتطبيقات لأنها تشير إلى استخدام مدخلات غير موثوقة داخل استعلام قاعدة البيانات.",
@@ -101,16 +101,24 @@ def test_only_our_mapped_semgrep_rules_are_linked_and_results_are_deduplicated(t
     result = normalize_reports(
         project_root,
         {"semgrep": {"results": [own_result, own_result, external_result, unmapped_result]}},
-        {"semgrep": {"status": "ok", "message": ""}},
+        {
+            "semgrep": {"status": "ok", "message": ""},
+            "gitleaks": {"status": "ok", "message": ""},
+        },
     )
 
     assert len(result["linked_findings"]) == 1
-    assert result["linked_findings"][0]["file"] == "sample.py"
-    assert {finding["rule_id"] for finding in result["other_findings"]} == {
-        "external.custom-rule",
-        "server.scan.taqassi-unmapped",
+    assert result["linked_findings"][0] == {
+        "cwe": 89,
+        "file": "sample.py",
+        "line": 1,
+        "nca_control": "1-6-3-1",
+        "reason_ar": REASON_TEXTS[89],
     }
-    assert all("nca_control" not in finding for finding in result["other_findings"])
+    assert result["secrets_findings"] == []
+    assert set(result) == {
+        "tools", "linked_findings", "secrets_findings", "disclaimer_ar",
+    }
 
 
 @pytest.mark.parametrize(
@@ -121,7 +129,7 @@ def test_only_our_mapped_semgrep_rules_are_linked_and_results_are_deduplicated(t
         "taqassi-sql-injection",
     ],
 )
-def test_semgrep_linking_uses_last_rule_id_segment_and_preserves_it(tmp_path, rule_id):
+def test_semgrep_linking_uses_the_last_rule_id_segment(tmp_path, rule_id):
     project_root = tmp_path / "project"
     project_root.mkdir()
     source = project_root / "sample.py"
@@ -138,14 +146,18 @@ def test_semgrep_linking_uses_last_rule_id_segment_and_preserves_it(tmp_path, ru
                 }]
             }
         },
-        {"semgrep": {"status": "ok", "message": ""}},
+        {
+            "semgrep": {"status": "ok", "message": ""},
+            "gitleaks": {"status": "ok", "message": ""},
+        },
     )
 
     assert len(result["linked_findings"]) == 1
-    assert result["linked_findings"][0]["rule_id"] == rule_id
+    assert result["linked_findings"][0]["cwe"] == 89
+    assert result["linked_findings"][0]["nca_control"] == "1-6-3-1"
 
 
-def test_bandit_mapped_cwe_is_never_linked(tmp_path):
+def test_gitleaks_returns_only_safe_fields_and_never_exposes_matches(tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     source = project_root / "sample.py"
@@ -153,22 +165,28 @@ def test_bandit_mapped_cwe_is_never_linked(tmp_path):
     result = normalize_reports(
         project_root,
         {
-            "bandit": {
-                "results": [{
-                    "test_id": "B608",
-                    "issue_cwe": {"id": 89},
-                    "filename": str(source),
-                    "line_number": 1,
-                    "issue_text": "test",
+            "gitleaks": [{
+                    "RuleID": "generic-api-key",
+                    "File": str(source),
+                    "StartLine": 1,
+                    "Match": "secret-sentinel",
+                    "Secret": "secret-sentinel",
+                    "Description": "secret-sentinel",
                 }]
-            }
         },
-        {"bandit": {"status": "ok", "message": ""}},
+        {
+            "semgrep": {"status": "ok", "message": ""},
+            "gitleaks": {"status": "ok", "message": ""},
+        },
     )
 
     assert result["linked_findings"] == []
-    assert len(result["other_findings"]) == 1
-    assert result["other_findings"][0]["cwe"] == 89
+    assert result["secrets_findings"] == [{
+        "file": "sample.py",
+        "line": 1,
+        "rule_id": "generic-api-key",
+    }]
+    assert "secret-sentinel" not in json.dumps(result)
 
 
 def test_scanner_environment_is_request_local_and_does_not_inherit_app_secrets(
@@ -219,33 +237,33 @@ def test_scanner_environment_resolves_non_system_package_directories(monkeypatch
 
 @pytest.mark.skipif(
     not REAL_SCANNERS_AVAILABLE,
-    reason="Real scanner API tests require Semgrep, Bandit, Gitleaks, and OSV-Scanner.",
+    reason="Real scanner API tests require Semgrep and Gitleaks.",
 )
-def test_vulnerable_sample_links_all_seven_semgrep_cwes_only():
+def test_vulnerable_sample_returns_mapped_findings_and_redacted_secrets():
     response = upload(zip_sample("vulnerable-project"))
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert set(body["tools"]) == {"semgrep", "bandit", "gitleaks", "osv"}
+    assert set(body["tools"]) == {"semgrep", "gitleaks"}
     assert all(value["status"] == "ok" for value in body["tools"].values())
+    assert set(body) == {
+        "status", "fileCount", "files", "tools", "linked_findings",
+        "secrets_findings", "disclaimer_ar",
+    }
 
     linked = body["linked_findings"]
     assert {finding["cwe"] for finding in linked} == set(REASON_TEXTS)
     mapping = load_nca_mapping()
     for finding in linked:
         cwe = finding["cwe"]
-        assert finding["tool"] == "semgrep"
-        assert finding["rule_id"].rsplit(".", 1)[-1].startswith("taqassi-")
+        assert set(finding) == {"cwe", "file", "line", "nca_control", "reason_ar"}
         assert finding["nca_control"] == mapping[str(cwe)]["control"]
         assert finding["reason_ar"] == REASON_TEXTS[cwe]
 
-    other = body["other_findings"]
-    assert {"bandit", "gitleaks", "osv"} <= {finding["tool"] for finding in other}
-    assert all("nca_control" not in finding for finding in other)
-    assert all(
-        finding["tool"] != "semgrep" or finding["cwe"] not in mapping
-        for finding in other
-    )
+    secrets = body["secrets_findings"]
+    assert all(set(finding) == {"file", "line", "rule_id"} for finding in secrets)
+    assert_relative_finding_paths(linked + secrets)
+    assert "other_findings" not in body
     assert body["disclaimer_ar"] == (
         "يقدّم تقصّي ربطًا استرشاديًا محدودًا بين أنواع محددة من مؤشرات الضعف البرمجي"
         " وبعض ضوابط الهيئة الوطنية للأمن السيبراني ECC-2:2024. يعتمد الربط على نتائج"
@@ -253,33 +271,33 @@ def test_vulnerable_sample_links_all_seven_semgrep_cwes_only():
         " الربط اجتهادي من الفريق، فالهيئة لا تنشر مطابقة رسمية بين الثغرات والضوابط."
         " لا يعني اكتشاف ثغرة ثبوت عدم الامتثال، ولا يُعد التقرير تقييمًا أو شهادة امتثال."
     )
-    assert_relative_finding_paths(linked + other)
     assert_no_severity_key(body)
     serialized = json.dumps(body, ensure_ascii=False)
     assert '"Secret"' not in serialized
     assert '"Match"' not in serialized
+    assert "q7Jp4Vn9Rx2Km6Zt8La3Cs5Hd0Bf1Wu7Ye4Gi9No" not in serialized
 
 
 @pytest.mark.skipif(
     not REAL_SCANNERS_AVAILABLE,
-    reason="Real scanner API tests require Semgrep, Bandit, Gitleaks, and OSV-Scanner.",
+    reason="Real scanner API tests require Semgrep and Gitleaks.",
 )
 def test_clean_sample_has_empty_semgrep_links_and_successful_tool_statuses():
     response = upload(zip_sample("clean-project"))
     assert response.status_code == 200
     body = response.json()
     assert body["linked_findings"] == []
+    assert body["secrets_findings"] == []
+    assert set(body["tools"]) == {"semgrep", "gitleaks"}
     assert all(value["status"] == "ok" for value in body["tools"].values())
-    assert_relative_finding_paths(body["other_findings"])
+    assert "other_findings" not in body
     assert_no_severity_key(body)
 
 
 def test_tool_timeout_is_reported_without_failing_the_scan_endpoint(monkeypatch, tmp_path):
     def simulated_report(tool, command, report_path, environment, **kwargs):
-        if tool == "bandit":
-            return "timeout", "Scanner exceeded the 120-second limit.", None
         if tool == "semgrep":
-            return "ok", "", {"results": [], "errors": []}
+            return "timeout", "Scanner exceeded the 120-second limit.", None
         if tool == "gitleaks":
             return "ok", "", []
         pytest.fail(f"Unexpected scanner invocation: {tool}")
@@ -289,12 +307,10 @@ def test_tool_timeout_is_reported_without_failing_the_scan_endpoint(monkeypatch,
 
     assert response.status_code == 200
     body = response.json()
-    assert body["tools"]["bandit"] == {
+    assert body["tools"]["semgrep"] == {
         "status": "timeout",
         "message": "Scanner exceeded the 120-second limit.",
     }
-    assert body["tools"]["semgrep"]["status"] == "ok"
     assert body["tools"]["gitleaks"]["status"] == "ok"
-    assert body["tools"]["osv"]["status"] == "skipped"
     assert body["linked_findings"] == []
-    assert body["other_findings"] == []
+    assert body["secrets_findings"] == []

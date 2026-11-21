@@ -4,9 +4,12 @@ import { MAX_ZIP_BYTES, uploadZipForScan, type ScanApiResponse } from '../servic
 const apiResult: ScanApiResponse = {
   status: 'ok',
   fileCount: 0,
-  tools: {},
+  tools: {
+    semgrep: { status: 'ok', message: '' },
+    gitleaks: { status: 'ok', message: '' },
+  },
   linked_findings: [],
-  other_findings: [],
+  secrets_findings: [],
   disclaimer_ar: 'تنويه.',
 };
 
