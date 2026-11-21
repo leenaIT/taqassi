@@ -9,11 +9,12 @@ from pathlib import PureWindowsPath
 from typing import Any
 
 MAPPING_PATH = Path(__file__).with_name("nca_mapping.json")
-OUR_RULE_PREFIX = "server.scan.taqassi-"
 DISCLAIMER_AR = (
-    "الربط بين نتائج الفحص وضوابط NCA ECC-2:2024 ربط استرشادي (اجتهادي)،"
-    " فهيئة الأمن السيبراني لا تنشر مطابقة رسمية بين الثغرات والضوابط،"
-    " ولا يُعد هذا التقرير شهادة امتثال."
+    "يقدّم تقصّي ربطًا استرشاديًا محدودًا بين أنواع محددة من مؤشرات الضعف البرمجي"
+    " وبعض ضوابط الهيئة الوطنية للأمن السيبراني ECC-2:2024. يعتمد الربط على نتائج"
+    " أدوات الفحص الآلي وقواعد أعدها الفريق، وقد تحتاج النتائج إلى مراجعة يدوية."
+    " الربط اجتهادي من الفريق، فالهيئة لا تنشر مطابقة رسمية بين الثغرات والضوابط."
+    " لا يعني اكتشاف ثغرة ثبوت عدم الامتثال، ولا يُعد التقرير تقييمًا أو شهادة امتثال."
 )
 _CWE_PATTERN = re.compile(r"\bCWE-(\d+)\b", re.IGNORECASE)
 _MAX_MESSAGE_LENGTH = 500
@@ -63,15 +64,6 @@ def _message(value: Any, fallback: str) -> str:
     return message[:_MAX_MESSAGE_LENGTH]
 
 
-def _semgrep_rule_id(value: Any) -> str:
-    if not isinstance(value, str) or not value:
-        return "unknown"
-    parts = value.split(".")
-    if len(parts) >= 3 and parts[-3:-1] == ["server", "scan"] and parts[-1].startswith("taqassi-"):
-        return ".".join(parts[-3:])
-    return value
-
-
 def _finding(
     tool: str,
     rule_id: Any,
@@ -109,7 +101,7 @@ def _normalize_semgrep(report: dict[str, Any], root: Path) -> list[dict[str, Any
         findings.append(
             _finding(
                 "semgrep",
-                _semgrep_rule_id(result.get("check_id")),
+                result.get("check_id"),
                 metadata.get("cwe"),
                 result.get("path"),
                 start.get("line"),
@@ -235,7 +227,7 @@ def normalize_reports(
         entry = mapping.get(cwe_key)
         if (
             finding["tool"] == "semgrep"
-            and finding["rule_id"].startswith(OUR_RULE_PREFIX)
+            and finding["rule_id"].rsplit(".", 1)[-1].startswith("taqassi-")
             and entry is not None
         ):
             linked.append(

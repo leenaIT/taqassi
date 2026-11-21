@@ -113,6 +113,64 @@ def test_only_our_mapped_semgrep_rules_are_linked_and_results_are_deduplicated(t
     assert all("nca_control" not in finding for finding in result["other_findings"])
 
 
+@pytest.mark.parametrize(
+    "rule_id",
+    [
+        "server.scan.taqassi-sql-injection",
+        "app.server.scan.taqassi-sql-injection",
+        "taqassi-sql-injection",
+    ],
+)
+def test_semgrep_linking_uses_last_rule_id_segment_and_preserves_it(tmp_path, rule_id):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    source = project_root / "sample.py"
+    source.write_text("query", encoding="utf-8")
+    result = normalize_reports(
+        project_root,
+        {
+            "semgrep": {
+                "results": [{
+                    "check_id": rule_id,
+                    "path": str(source),
+                    "start": {"line": 1},
+                    "extra": {"metadata": {"cwe": "CWE-89"}, "message": "test"},
+                }]
+            }
+        },
+        {"semgrep": {"status": "ok", "message": ""}},
+    )
+
+    assert len(result["linked_findings"]) == 1
+    assert result["linked_findings"][0]["rule_id"] == rule_id
+
+
+def test_bandit_mapped_cwe_is_never_linked(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    source = project_root / "sample.py"
+    source.write_text("query", encoding="utf-8")
+    result = normalize_reports(
+        project_root,
+        {
+            "bandit": {
+                "results": [{
+                    "test_id": "B608",
+                    "issue_cwe": {"id": 89},
+                    "filename": str(source),
+                    "line_number": 1,
+                    "issue_text": "test",
+                }]
+            }
+        },
+        {"bandit": {"status": "ok", "message": ""}},
+    )
+
+    assert result["linked_findings"] == []
+    assert len(result["other_findings"]) == 1
+    assert result["other_findings"][0]["cwe"] == 89
+
+
 def test_scanner_environment_is_request_local_and_does_not_inherit_app_secrets(
     monkeypatch, tmp_path
 ):
@@ -152,7 +210,7 @@ def test_vulnerable_sample_links_all_seven_semgrep_cwes_only():
     for finding in linked:
         cwe = finding["cwe"]
         assert finding["tool"] == "semgrep"
-        assert finding["rule_id"].startswith("server.scan.taqassi-")
+        assert finding["rule_id"].rsplit(".", 1)[-1].startswith("taqassi-")
         assert finding["nca_control"] == mapping[str(cwe)]["control"]
         assert finding["reason_ar"] == REASON_TEXTS[cwe]
 
@@ -164,9 +222,11 @@ def test_vulnerable_sample_links_all_seven_semgrep_cwes_only():
         for finding in other
     )
     assert body["disclaimer_ar"] == (
-        "الربط بين نتائج الفحص وضوابط NCA ECC-2:2024 ربط استرشادي (اجتهادي)،"
-        " فهيئة الأمن السيبراني لا تنشر مطابقة رسمية بين الثغرات والضوابط،"
-        " ولا يُعد هذا التقرير شهادة امتثال."
+        "يقدّم تقصّي ربطًا استرشاديًا محدودًا بين أنواع محددة من مؤشرات الضعف البرمجي"
+        " وبعض ضوابط الهيئة الوطنية للأمن السيبراني ECC-2:2024. يعتمد الربط على نتائج"
+        " أدوات الفحص الآلي وقواعد أعدها الفريق، وقد تحتاج النتائج إلى مراجعة يدوية."
+        " الربط اجتهادي من الفريق، فالهيئة لا تنشر مطابقة رسمية بين الثغرات والضوابط."
+        " لا يعني اكتشاف ثغرة ثبوت عدم الامتثال، ولا يُعد التقرير تقييمًا أو شهادة امتثال."
     )
     assert_relative_finding_paths(linked + other)
     assert_no_severity_key(body)
