@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { analyzeCase } from './analyzeCase';
 import { createDemoFiles } from './demo';
-import { analyzeLog } from './analysis/logRules';
+import { analyzeLog, getSuccessfulLoginLine } from './analysis/logRules';
 import { scanPython } from './analysis/codeRules';
 import { sha256 } from './forensics/hashing';
 
@@ -100,8 +100,21 @@ describe('case analysis integration', () => {
     expect(demo.isDemo).toBe(true);
     expect(demo.evidence.map((item) => item.filename)).toEqual(['training-access.log', 'training-example.py']);
     expect(demo.findings.map((finding) => finding.ruleId)).toEqual([
-      'LOG-002', 'LOG-002', 'LOG-001', 'LOG-003', 'CODE-001', 'CODE-002',
+      'LOG-002', 'LOG-002', 'LOG-002', 'LOG-002', 'LOG-002',
+      'LOG-001', 'LOG-003', 'LOG-004', 'LOG-005', 'LOG-005', 'CODE-001', 'CODE-002',
     ]);
+    const sensitiveFindings = demo.findings.filter((finding) => finding.ruleId === 'LOG-002');
+    expect(sensitiveFindings).toHaveLength(5);
+    const successfulSensitiveFile = sensitiveFindings.find((finding) => finding.title.endsWith('/.env.bak'));
+    expect(successfulSensitiveFile?.severity).toBe('high');
+    expect(sensitiveFindings.filter((finding) => finding !== successfulSensitiveFile)
+      .every((finding) => finding.severity === 'medium')).toBe(true);
+
+    const successfulLogin = demo.findings.find((finding) => finding.ruleId === 'LOG-004');
+    expect(successfulLogin).toBeDefined();
+    expect(getSuccessfulLoginLine(successfulLogin!)).toBe(12);
+    expect(demo.findings.some((finding) => finding.evidence.sourceIp === '10.0.5.21')).toBe(false);
+
     expect(demo.findings).toEqual([
       ...analyzeLog(await files[0].text(), 'ev-1'),
       ...scanPython(await files[1].text(), 'ev-2'),
