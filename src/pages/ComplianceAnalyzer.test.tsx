@@ -46,7 +46,9 @@ describe('compliance scan upload', () => {
     [413, 'حجم الملف يتجاوز الحد الأقصى البالغ 50 ميغابايت.'],
     [400, 'تعذر قراءة ZIP أو أنه يحتوي بنية غير آمنة. تحقق من الملف وحاول مجددًا.'],
     [422, 'تعذر قراءة ZIP أو أنه يحتوي بنية غير آمنة. تحقق من الملف وحاول مجددًا.'],
-    [503, 'تعذر إكمال الفحص على الخادم حاليًا. حاول لاحقًا.'],
+    [500, 'تعذر إكمال الفحص على الخادم حاليًا. حاول لاحقًا.'],
+    [503, 'خادم الفحص مشغول حاليًا. حاول مجددًا بعد انتهاء أحد الفحوصات.'],
+    [429, 'تجاوزت الحد المسموح لطلبات الفحص. انتظر قليلًا ثم حاول مجددًا.'],
   ])('shows an Arabic error for HTTP %i', async (status, expected) => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status }));
     await expect(uploadZipForScan(zipFile(), fetcher as typeof fetch)).rejects.toThrow(expected);

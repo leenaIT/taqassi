@@ -32,6 +32,8 @@ const SIZE_ERROR = 'حجم الملف يتجاوز الحد الأقصى الب�
 const NETWORK_ERROR = 'تعذر الاتصال بخادم تقصّي. تحقق من الاتصال وحاول مجددًا.';
 const INVALID_ZIP_ERROR = 'تعذر قراءة ZIP أو أنه يحتوي بنية غير آمنة. تحقق من الملف وحاول مجددًا.';
 const SERVER_ERROR = 'تعذر إكمال الفحص على الخادم حاليًا. حاول لاحقًا.';
+const BUSY_ERROR = 'خادم الفحص مشغول حاليًا. حاول مجددًا بعد انتهاء أحد الفحوصات.';
+const RATE_ERROR = 'تجاوزت الحد المسموح لطلبات الفحص. انتظر قليلًا ثم حاول مجددًا.';
 const RESPONSE_ERROR = 'تعذر قراءة نتيجة الفحص من الخادم. حاول مجددًا.';
 
 function validationError(file: File): string | null {
@@ -42,6 +44,8 @@ function validationError(file: File): string | null {
 }
 
 function httpErrorMessage(status: number): string {
+  if (status === 429) return RATE_ERROR;
+  if (status === 503) return BUSY_ERROR;
   if (status === 413) return SIZE_ERROR;
   if (status === 400 || status === 422) return INVALID_ZIP_ERROR;
   if (status >= 500) return SERVER_ERROR;

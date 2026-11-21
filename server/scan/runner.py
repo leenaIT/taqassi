@@ -6,6 +6,7 @@ import json
 import math
 import os
 import signal
+import stat
 import sysconfig
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +25,36 @@ SCANNER_ENV = {
 }
 SEMGREP_HELPERS = ("semgrep", "pysemgrep", "python3", "python", "git", "sh", "uname")
 TOOL_NAMES = ("semgrep", "bandit", "gitleaks", "osv")
+UNTRUSTED_CONFIG_NAMES = frozenset({
+    ".semgrepignore", ".gitleaks.toml", ".gitleaksignore",
+    "osv-scanner.toml", ".bandit", "pyproject.toml", "setup.cfg", "tox.ini",
+    "bandit.yaml", "bandit.yml", ".bandit.yaml", ".bandit.yml",
+})
+
+
+def remove_uploaded_scanner_configs(project_root: Path) -> int:
+    """Remove configs only from the extracted copy, using no-follow directory FDs.
+
+    Extraction already rejects symbolic links. Reject them here too rather than
+    traversing a link if this helper is ever used on a different input tree.
+    No uploaded program or configuration is executed or imported.
+    """
+    removed = 0
+    root_fd = os.open(project_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for _, directories, files, directory_fd in os.fwalk(
+            ".", topdown=True, follow_symlinks=False, dir_fd=root_fd
+        ):
+            for name in directories + files:
+                if stat.S_ISLNK(os.stat(name, dir_fd=directory_fd, follow_symlinks=False).st_mode):
+                    raise ValueError("Symbolic links are not permitted in the scan copy.")
+            for name in files:
+                if name in UNTRUSTED_CONFIG_NAMES:
+                    os.unlink(name, dir_fd=directory_fd)
+                    removed += 1
+    finally:
+        os.close(root_fd)
+    return removed
 
 
 def _prepare_scanner_environment(output_dir: Path) -> dict[str, str]:
@@ -221,6 +252,7 @@ def _run_one_tool(
 
 def run_scanners(project_root: Path, output_dir: Path) -> dict[str, Any]:
     """Run scanners independently; one tool's failure does not hide others."""
+    remove_uploaded_scanner_configs(project_root)
     project_root = project_root.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     environment = _prepare_scanner_environment(output_dir)

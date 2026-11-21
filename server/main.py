@@ -10,7 +10,12 @@ import zlib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.requests import Request
 
+from server.scan.diagnostics import scanner_versions, scan_temp_entries
+from server.scan.limits import ScanAdmission, client_identity
 from server.scan.runner import run_scanners
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -20,6 +25,25 @@ UPLOAD_CHUNK_BYTES = 1024 * 1024
 EXTRACT_CHUNK_BYTES = 64 * 1024
 
 app = FastAPI(title="Taqassi Scan API")
+app.state.scan_admission = ScanAdmission.from_environment()
+
+
+@app.middleware("http")
+async def scan_limits(request: Request, call_next):
+    if request.method != "POST" or request.url.path != "/api/scan":
+        return await call_next(request)
+    admission = app.state.scan_admission
+    denial = admission.acquire(client_identity(request))
+    if denial:
+        status, message, retry_after = denial
+        return JSONResponse(
+            status_code=status, content={"detail": message},
+            headers={"Retry-After": str(retry_after)},
+        )
+    try:
+        return await call_next(request)
+    finally:
+        admission.release()
 
 
 async def read_upload_limited(upload: UploadFile) -> bytes:
@@ -123,8 +147,12 @@ def extract_archive(archive: zipfile.ZipFile, root: Path) -> list[str]:
 
 
 @app.get("/api/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(details: bool = False) -> dict:
+    result = {"status": "ok"}
+    if details:
+        result["tools"] = await asyncio.to_thread(scanner_versions)
+        result["scan_temp_entries"] = scan_temp_entries()
+    return result
 
 
 @app.post("/api/scan")
@@ -167,3 +195,9 @@ async def scan(file: UploadFile = File(...)) -> dict[str, object]:
             shutil.rmtree(temp_dir)
         finally:
             await file.close()
+
+
+# API routes come first. One production server serves the built hash-routed app.
+DIST_DIRECTORY = Path(__file__).resolve().parents[1] / "dist"
+if DIST_DIRECTORY.is_dir():
+    app.mount("/", StaticFiles(directory=DIST_DIRECTORY, html=True), name="frontend")

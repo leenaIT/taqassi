@@ -39,18 +39,19 @@ outputType = "webview"
 name = "Scan API"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python -m uvicorn server.main:app --host 0.0.0.0 --port 8000"
-waitForPort = 8000
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python -m uvicorn server.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"
+waitForPort = 8000
 
 [[ports]]
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 8000
-externalPort = 8000
+[deployment]
+deploymentTarget = "vm"
+run = ["python", "-m", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "5000", "--workers", "1", "--no-proxy-headers"]
+build = ["npm", "run", "build"]
