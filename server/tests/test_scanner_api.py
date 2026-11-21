@@ -192,6 +192,31 @@ def test_scanner_environment_is_request_local_and_does_not_inherit_app_secrets(
     }
 
 
+def test_scanner_environment_resolves_non_system_package_directories(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import os
+
+    installed_packages = tmp_path / "installed" / "site-packages"
+    system_packages = tmp_path / "system" / "site-packages"
+    monkeypatch.setattr(
+        runner.importlib.util,
+        "find_spec",
+        lambda name: SimpleNamespace(
+            submodule_search_locations=[str(installed_packages / name)]
+        ),
+    )
+    monkeypatch.setattr(
+        runner.sysconfig, "get_paths", lambda: {"purelib": str(system_packages)}
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "untrusted"))
+
+    environment = runner._prepare_scanner_environment(tmp_path / "output")
+
+    assert environment["PYTHONPATH"].split(os.pathsep) == [
+        str(system_packages), str(installed_packages)
+    ]
+
+
 @pytest.mark.skipif(
     not REAL_SCANNERS_AVAILABLE,
     reason="Real scanner API tests require Semgrep, Bandit, Gitleaks, and OSV-Scanner.",

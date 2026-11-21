@@ -37,3 +37,13 @@ unable to import its installed package. Neither failure was evidence of traffic.
 **How to apply:** Confirm the actual child executable paths in traces, not just
 the launcher's version string. Do not patch scanner installations, disable Git
 protections, or inherit credentials merely to make isolated diagnostics run.
+
+Replit's Python installation may report a system-only `purelib` while installing
+project dependencies elsewhere. Do not assume `sysconfig` identifies where the
+scanner packages were actually installed.
+
+**Why:** A sanitized scanner environment can lose access to installed packages
+even while imports work in the parent API process.
+
+**How to apply:** Resolve trusted installed package locations explicitly when
+building an isolated Python search path; do not inherit arbitrary `PYTHONPATH`.

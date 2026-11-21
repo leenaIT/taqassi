@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import importlib.util
 import math
 import os
 import signal
@@ -69,9 +70,20 @@ def _prepare_scanner_environment(output_dir: Path) -> dict[str, str]:
             if not link.exists():
                 link.symlink_to(executable)
 
+    # Replit installs packages outside the interpreter's system purelib directory.
+    # Resolve trusted installed packages instead of inheriting an arbitrary PYTHONPATH.
+    package_paths = [sysconfig.get_paths()["purelib"]]
+    for package in ("semgrep", "bandit"):
+        spec = importlib.util.find_spec(package)
+        if spec and spec.submodule_search_locations:
+            package_paths.extend(
+                str(Path(location).resolve().parent)
+                for location in spec.submodule_search_locations
+            )
+
     environment = {
         "PATH": str(helper_dir),
-        "PYTHONPATH": sysconfig.get_paths()["purelib"],
+        "PYTHONPATH": os.pathsep.join(dict.fromkeys(package_paths)),
         "HOME": str(home_dir),
         "TMPDIR": str(output_dir),
         "TMP": str(output_dir),
