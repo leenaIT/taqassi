@@ -1,7 +1,7 @@
 import type { Evidence, IntegrityStatus } from '../types/analysis';
 
 const kindLabels: Record<Evidence['kind'], string> = {
-  image: 'صورة', log: 'سجل Apache', python: 'Python', other: 'ملف آخر',
+  image: 'صورة', log: 'سجل Apache', python: 'ملف Python', code: 'أرشيف مشروع برمجي', other: 'ملف آخر',
 };
 
 export const integrityLabels: Record<IntegrityStatus, { title: string; description: string }> = {
@@ -14,6 +14,7 @@ export const referenceLabels = { match: 'مطابقة', mismatch: 'غير مطا
 export const severityLabels = { high: 'مرتفع', medium: 'متوسط', low: 'منخفض' };
 
 export function evidenceType(evidence: Evidence) {
+  if (evidence.kind === 'code') return kindLabels.code;
   return evidence.detectedType ?? kindLabels[evidence.kind];
 }
 

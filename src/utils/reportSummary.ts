@@ -6,6 +6,7 @@ const limitationKinds: Array<{ kind: EvidenceKind; pattern: RegExp }> = [
   { kind: 'python', pattern: /\bpython\b/i },
   { kind: 'log', pattern: /السجلات|apache/i },
   { kind: 'image', pattern: /\bexif\b/i },
+  { kind: 'code', pattern: /أمان الكود|semgrep|gitleaks|zip/i },
 ];
 
 export interface SeverityCounts {
@@ -235,7 +236,7 @@ export function classifyLimitations(
   const availableKinds = new Set(evidenceKinds);
   const result: ReportSummary['limitations'] = {
     general: [],
-    byEvidenceType: { image: [], log: [], python: [], other: [] },
+    byEvidenceType: { image: [], log: [], python: [], code: [], other: [] },
   };
 
   for (const limitation of limitations) {

@@ -5,7 +5,6 @@ import { CaseProvider } from './context/CaseContext';
 import Intake from './pages/Intake';
 import ComplianceAnalyzer from './pages/ComplianceAnalyzer';
 import Landing from './pages/Landing';
-import Report from './pages/Report';
 import Results from './pages/Results';
 
 function ResetScroll() {
@@ -26,8 +25,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/intake" element={<Intake />} />
-          <Route path="/results" element={<Results />} />
-          <Route path="/report" element={<Report />} />
+          <Route path="/case" element={<Results />} />
+          <Route path="/results" element={<Results initialSection="findings" />} />
+          <Route path="/report" element={<Results initialSection="report" />} />
           <Route path="/compliance" element={<ComplianceAnalyzer />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

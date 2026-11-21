@@ -50,6 +50,8 @@ function finding({
 
 function caseResult(): CaseResult {
   return {
+    caseId: 'case-test',
+    caseName: 'قضية اختبار',
     caseReference: 'CASE-TEST',
     analystName: 'محلل تجريبي',
     evidence: [
@@ -129,6 +131,16 @@ function caseResult(): CaseResult {
     ],
     isDemo: true,
     analystNotes: 'ملاحظة مرتبطة بالقضية.',
+    actions: [],
+    analysisRuns: [{
+      id: 'analysis-log',
+      evidenceId: 'ev-log',
+      kind: 'apache-log',
+      status: 'completed',
+      startedAt: '2026-11-21T10:01:00.000Z',
+      completedAt: '2026-11-21T10:01:02.000Z',
+      summary: 'اكتمل تحليل السجل.',
+    }],
   };
 }
 
@@ -185,5 +197,75 @@ describe('digital evidence report', () => {
     expect(html).toContain('تحليل السجلات يدعم Apache فقط.');
     expect(html).toContain('فحص Python ساكن.');
     expect(html).not.toContain('استخراج EXIF محدود.');
+  });
+
+  it('shows a helpful empty state instead of presenting empty analysis sections as completed', () => {
+    const result = caseResult();
+    result.findings = [];
+    result.analysisRuns = [];
+    result.evidence = result.evidence.map((item) => ({
+      ...item,
+      metadata: undefined,
+      metadataStatus: undefined,
+      analysisStatus: undefined,
+      preAnalysisHash: undefined,
+      postAnalysisHash: undefined,
+    }));
+    const html = renderReport(result);
+
+    expect(html).toContain('لم يبدأ أي تحليل بعد');
+    expect(html).toContain('انتقل إلى التحليل');
+    expect(html).not.toContain('id="report-findings-title"');
+    expect(html).not.toContain('id="report-recommendations-title"');
+    expect(html).not.toContain('id="report-timeline-title"');
+    expect(html).not.toContain('id="report-exif-title"');
+  });
+
+  it('includes the existing Code Security report without exposing secret values', () => {
+    const result = caseResult();
+    result.codeSecurityScans = [{
+      evidenceId: 'ev-code',
+      filename: 'training-code.zip',
+      status: 'completed',
+      scannedAt: '2026-11-21T10:02:00.000Z',
+      result: {
+        status: 'ok',
+        fileCount: 2,
+        files: ['cases.py', 'fake_token.py'],
+        tools: {
+          semgrep: { status: 'ok', message: 'اكتمل الفحص.' },
+          gitleaks: { status: 'ok', message: 'اكتمل الفحص.' },
+        },
+        linked_findings: [{
+          cwe: 89,
+          file: 'cases.py',
+          line: 10,
+          nca_control: '1-6-3-1',
+          reason_ar: 'استخدام استعلام SQL مع مدخل غير موثوق.',
+        }],
+        secrets_findings: [{
+          file: 'fake_token.py',
+          line: 3,
+          rule_id: 'generic-api-key',
+        }],
+        disclaimer_ar: 'مؤشرات للمراجعة.',
+      },
+    }];
+    result.analysisRuns?.push({
+      id: 'analysis-code',
+      evidenceId: 'ev-code',
+      kind: 'code-security',
+      status: 'completed',
+      startedAt: '2026-11-21T10:01:30.000Z',
+      completedAt: '2026-11-21T10:02:00.000Z',
+      summary: 'اكتمل فحص أمان الكود.',
+    });
+    const html = renderReport(result);
+
+    expect(html).toContain('المؤشرات المرتبطة بضوابط');
+    expect(html).toContain('CWE-89');
+    expect(html).toContain('1-6-3-1');
+    expect(html).toContain('مؤشرات بيانات حساسة في الكود');
+    expect(html).not.toContain('training-secret-value');
   });
 });

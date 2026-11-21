@@ -2,9 +2,69 @@
 
 export type Severity = 'low' | 'medium' | 'high';
 
-export type EvidenceKind = 'image' | 'log' | 'python' | 'other';
+export type EvidenceKind = 'image' | 'log' | 'python' | 'code' | 'other';
 export type IntegrityStatus = 'verified' | 'mismatch' | 'unverified';
 export type AnalysisStage = 'pre-hash' | 'analysis' | 'post-hash' | 'verification';
+export type CaseAnalysisKind = 'image-metadata' | 'apache-log' | 'python-static' | 'code-security';
+
+export interface CodeScanFinding {
+  cwe: number;
+  file: string | null;
+  line: number | null;
+  nca_control: string;
+  reason_ar: string;
+}
+
+export interface SensitiveCodeFinding {
+  file: string | null;
+  line: number | null;
+  rule_id: string;
+}
+
+export interface CodeScanToolStatus {
+  status: string;
+  message: string;
+}
+
+export type CodeScanToolName = 'semgrep' | 'gitleaks';
+
+export interface CodeScanResponse {
+  status: string;
+  fileCount: number;
+  files?: string[];
+  tools: Record<CodeScanToolName, CodeScanToolStatus>;
+  linked_findings: CodeScanFinding[];
+  secrets_findings: SensitiveCodeFinding[];
+  disclaimer_ar: string;
+}
+
+export interface CaseAnalysisRun {
+  id: string;
+  evidenceId: string;
+  kind: CaseAnalysisKind;
+  status: 'running' | 'completed' | 'failed';
+  startedAt: string;
+  completedAt?: string;
+  summary?: string;
+  error?: string;
+}
+
+export interface CaseAction {
+  id: string;
+  kind: 'case-created' | 'evidence-added' | 'analysis-started' | 'analysis-completed' | 'analysis-failed' | 'report-print-requested';
+  timestamp: string;
+  evidenceId?: string;
+  description: string;
+}
+
+export interface CaseCodeScan {
+  evidenceId: string;
+  filename: string;
+  status: 'completed' | 'partial' | 'failed';
+  scannedAt: string;
+  result?: CodeScanResponse;
+  error?: string;
+}
 
 export interface HashSnapshot {
   sha256: string;
@@ -43,24 +103,34 @@ export interface Evidence {
   detectedType: string | null; // من Magic Bytes
   extensionMatch: boolean | null;
   metadata?: Record<string, unknown>;
-  analyzedAt: string; // ISO
+  addedAt?: string; // ISO
+  analyzedAt?: string; // ISO; absent until an analysis is run
   error?: string; // ملف تالف أو غير مدعوم
   metadataStatus?: string;
   analysisStatus?: string;
 }
 
 export interface CaseResult {
+  caseId?: string;
+  caseName?: string;
   caseReference: string;
+  caseDescription?: string;
+  createdAt?: string;
   analystName?: string;
   analystNotes?: string;
   evidence: Evidence[];
   findings: Finding[];
+  analysisRuns?: CaseAnalysisRun[];
+  codeSecurityScans?: CaseCodeScan[];
+  actions?: CaseAction[];
   limitations: string[];
   isDemo?: boolean;
 }
 
 export interface AnalyzeCaseInput {
   caseReference: string;
+  caseName?: string;
+  caseDescription?: string;
   analystName?: string;
   files: File[];
   expectedHashes?: Record<string, string>; // evidence id → SHA-256

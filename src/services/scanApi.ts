@@ -1,33 +1,12 @@
-export interface ScanFinding {
-  cwe: number;
-  file: string | null;
-  line: number | null;
-  nca_control: string;
-  reason_ar: string;
-}
+import type {
+  CodeScanFinding as ScanFinding,
+  CodeScanResponse as ScanApiResponse,
+  CodeScanToolName as ScanToolName,
+  CodeScanToolStatus as ScanToolStatus,
+  SensitiveCodeFinding as SecretFinding,
+} from '../types/analysis';
 
-export interface SecretFinding {
-  file: string | null;
-  line: number | null;
-  rule_id: string;
-}
-
-export interface ScanToolStatus {
-  status: string;
-  message: string;
-}
-
-export type ScanToolName = 'semgrep' | 'gitleaks';
-
-export interface ScanApiResponse {
-  status: string;
-  fileCount: number;
-  files?: string[];
-  tools: Record<ScanToolName, ScanToolStatus>;
-  linked_findings: ScanFinding[];
-  secrets_findings: SecretFinding[];
-  disclaimer_ar: string;
-}
+export type { ScanFinding, ScanApiResponse, ScanToolName, ScanToolStatus, SecretFinding };
 
 export const MAX_ZIP_BYTES = 50 * 1024 * 1024;
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import DemoButton from '../components/DemoButton';
 import FileUploader from '../components/FileUploader';
 import { useCase } from '../context/CaseContext';
-import { registerCase } from '../services/analyzeCase';
+import { registerCase } from '../services/caseWorkspace';
 import { MAX_FILE_SIZE } from '../constants/files';
 
 export default function Intake() {
@@ -31,10 +31,9 @@ export default function Intake() {
     if (reference && !/^[a-fA-F0-9]{64}$/.test(reference)) return setError('أدخل بصمة SHA-256 من 64 خانة.');
     if (reference && hashFileIndex < 0) return setError('اختر الملف المرتبط بالبصمة.');
 
-    if (caseResult) {
-      const confirmed = window.confirm('سيؤدي إنشاء قضية جديدة إلى استبدال القضية الحالية في هذه الجلسة. تابع فقط بعد حفظ ما تحتاجه من التقرير.');
-      if (!confirmed) return;
-    }
+    if (caseResult && !window.confirm(
+      'سيؤدي إنشاء قضية جديدة إلى استبدال القضية الحالية في هذه الجلسة. تابع فقط بعد حفظ ما تحتاجه من التقرير.',
+    )) return;
 
     setBusy(true);
     try {
@@ -64,15 +63,13 @@ export default function Intake() {
           <p>سجّل القضية وأضف الأدلة أولًا. لن يبدأ أي تحليل حتى تختار الأداة المناسبة داخل مساحة القضية.</p>
         </div>
       </header>
-
       <section className="demo-banner" aria-labelledby="demo-banner-title">
         <div>
           <h2 id="demo-banner-title">جرّب تقصّي بملفات جاهزة</h2>
-          <p>تُضاف صورة وسجل Apache ومشروع برمجي تجريبي. تُحسب البصمات فقط، ويمكنك بدء التحليل يدويًا بعد فتح القضية.</p>
+          <p>حمّل بيانات قضية تجريبية، ثم جرّب تحليل الأدلة واستعراض النتائج بنفسك.</p>
         </div>
         <DemoButton label="جرّب الآن" className="button button-secondary" disabled={busy} />
       </section>
-
       <form className="panel intake-form" onSubmit={handleSubmit}>
         <div className="form-grid">
           <label className="field">
@@ -88,14 +85,11 @@ export default function Intake() {
             <input value={analystName} onChange={(event) => setAnalystName(event.target.value)} dir="auto" maxLength={120} disabled={busy} />
           </label>
         </div>
-
         <label className="field">
           <span>وصف القضية <small>اختياري</small></span>
           <textarea value={caseDescription} onChange={(event) => setCaseDescription(event.target.value)} dir="auto" rows={3} maxLength={1000} disabled={busy} />
         </label>
-
         <FileUploader files={files} onChange={(next) => { setFiles(next); setError(''); }} disabled={busy} />
-
         <details className="disclosure">
           <summary>بصمة مرجعية <small>اختياري</small></summary>
           <div className="disclosure-body form-grid">
@@ -116,7 +110,6 @@ export default function Intake() {
             )}
           </div>
         </details>
-
         {error && <p className="form-error" role="alert">{error}</p>}
         {busy && <p className="registration-status" role="status">جارٍ إنشاء القضية وتسجيل الأدلة وحساب بصماتها. لم يبدأ التحليل.</p>}
         <div className="form-submit">

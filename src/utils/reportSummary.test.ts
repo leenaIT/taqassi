@@ -175,6 +175,7 @@ describe('report summary', () => {
         image: ['استخراج EXIF محدود.'],
         log: [],
         python: ['فحص Python ساكن.'],
+        code: [],
         other: [],
       },
     });

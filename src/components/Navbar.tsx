@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useCase } from '../context/CaseContext';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 function ExistingMark() {
@@ -15,6 +16,7 @@ function ExistingMark() {
 
 export default function Navbar() {
   const { pathname } = useLocation();
+  const { caseResult } = useCase();
   const [menuOpen, setMenuOpen] = useState(false);
   const isLanding = pathname === '/';
 
@@ -55,7 +57,8 @@ export default function Navbar() {
         </div>
       </> : <div className="nav-links">
         <Link to="/" className="nav-link">الرئيسية</Link>
-        <Link to="/compliance" className="nav-link">محلّل ECC</Link>
+        {caseResult && <Link to="/case?section=overview" className="nav-link">القضية الحالية</Link>}
+        <Link to="/compliance" className="nav-link">أمان الكود</Link>
       </div>}
     </nav>
   );

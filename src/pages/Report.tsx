@@ -11,7 +11,7 @@ import {
 } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
 import { buildReportSummary } from '../utils/reportSummary';
-import type { CaseAnalysisKind, CaseAnalysisRun, Evidence, Finding, HashSnapshot } from '../types/analysis';
+import type { CaseAnalysisKind, CaseAnalysisRun, CaseResult, Evidence, Finding, HashSnapshot } from '../types/analysis';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -55,7 +55,9 @@ function integritySummary(evidence: Evidence[]): string {
   if (!evidence.length) return 'لا توجد أدلة مرفقة.';
   const issues = evidence.flatMap((item) => {
     const itemIssues: string[] = [];
-    if (item.integrityStatus !== 'verified') {
+    if (item.preAnalysisHash && !item.postAnalysisHash) {
+      itemIssues.push(`${item.filename} (لم تُجر مقارنة السلامة بعد)`);
+    } else if (item.integrityStatus !== 'verified') {
       itemIssues.push(`${item.filename} (${integrityLabels[item.integrityStatus].title})`);
     }
     if (item.expectedHash && item.hashVerification !== 'match') {
@@ -163,7 +165,7 @@ function HashAppendix({ evidence }: { evidence: Evidence[] }) {
 }
 
 function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
-  const images = evidence.filter((item) => item.kind === 'image');
+  const images = evidence.filter((item) => item.kind === 'image' && (item.metadataStatus || item.metadata));
   if (!images.length) return null;
 
   return (
@@ -205,16 +207,14 @@ function AnalysisRunsSection({ runs }: { runs: CaseAnalysisRun[] }) {
   if (!runs.length) return null;
   return (
     <section className="report-section" aria-labelledby="report-analysis-title">
-      <h3 id="report-analysis-title">التحليلات المنفذة</h3>
+      <h3 id="report-analysis-title">التحليلات المكتملة</h3>
       <div className="report-analysis-list">
         {runs.map((run) => (
           <article key={run.id} className="report-analysis-item">
             <strong>{analysisLabels[run.kind]}</strong>
             <span><bdi dir="ltr">{run.evidenceId}</bdi></span>
-            <span>{run.status === 'completed' ? 'مكتمل' : run.status === 'failed' ? 'لم يكتمل' : 'قيد التنفيذ'}</span>
             <time dateTime={run.startedAt}>{new Date(run.startedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
             {run.summary && <p>{run.summary}</p>}
-            {run.error && <p className="report-warning">{run.error}</p>}
           </article>
         ))}
       </div>
@@ -222,7 +222,7 @@ function AnalysisRunsSection({ runs }: { runs: CaseAnalysisRun[] }) {
   );
 }
 
-function CodeSecuritySection({ caseResult }: { caseResult: NonNullable<ReturnType<typeof useCase>['caseResult']> }) {
+function CodeSecuritySection({ caseResult }: { caseResult: CaseResult }) {
   const scans = caseResult.codeSecurityScans ?? [];
   if (!scans.length) return null;
   return (
@@ -230,23 +230,19 @@ function CodeSecuritySection({ caseResult }: { caseResult: NonNullable<ReturnTyp
       <h3 id="report-code-security-title">فحص أمان الكود</h3>
       {scans.map((scan) => (
         <article key={scan.evidenceId} className="report-code-scan">
-          {scan.result ? (
-            <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-          ) : (
-            <div className="report-analysis-item">
+          {scan.result
+            ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
+            : <div className="report-analysis-item">
               <h4><bdi dir="ltr">{scan.filename}</bdi></h4>
-              <p className={scan.status === 'failed' ? 'report-warning' : ''}>
-                {scan.error || 'لم تُسجّل نتيجة لهذا الفحص.'}
-              </p>
-            </div>
-          )}
+              <p className={scan.status === 'failed' ? 'report-warning' : ''}>{scan.error || 'لم تُسجّل نتيجة لهذا الفحص.'}</p>
+            </div>}
         </article>
       ))}
     </section>
   );
 }
 
-function CaseActionsSection({ actions }: { actions: NonNullable<ReturnType<typeof useCase>['caseResult']>['actions'] }) {
+function CaseActionsSection({ actions }: { actions: CaseResult['actions'] }) {
   if (!actions?.length) return null;
   return (
     <section className="report-section" aria-labelledby="report-actions-title">
@@ -268,21 +264,26 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
   const { caseResult, setAnalystNotes, setCaseResult } = useCase();
   const [generatedAt] = useState(() => new Date().toISOString());
   if (!caseResult) return <Navigate to="/intake" replace />;
+  const result = caseResult;
 
-  const summary = buildReportSummary(caseResult);
-  const localFindingCount = caseResult.findings.length;
-  const codeFindingCount = (caseResult.codeSecurityScans ?? []).reduce((count, scan) =>
+  const summary = buildReportSummary(result);
+  const localFindingCount = result.findings.length;
+  const codeFindingCount = (result.codeSecurityScans ?? []).reduce((count, scan) =>
     count + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
-  const findingCount = localFindingCount + codeFindingCount;
-  const completedAnalyses = (caseResult.analysisRuns ?? []).filter((run) => run.status === 'completed');
-  const hasAttemptedAnalysis = (caseResult.analysisRuns ?? []).length > 0;
-  const hasSuccessfulLogin = caseResult.findings.some((finding) => finding.ruleId === 'LOG-004');
+  const findingCount = localFindingCount;
+  const completedAnalyses = (result.analysisRuns ?? []).filter((run) => run.status === 'completed');
+  const attemptedAnalysis = (result.analysisRuns ?? []).length > 0;
+  const hasCompletedAnalysis = completedAnalyses.length > 0
+    || result.findings.length > 0
+    || (result.codeSecurityScans ?? []).some((scan) => Boolean(scan.result));
+  const hasLogAnalysis = completedAnalyses.some((run) => run.kind === 'apache-log');
+  const hasSuccessfulLogin = result.findings.some((finding) => finding.ruleId === 'LOG-004');
   const successfulLoginSummary = hasSuccessfulLogin
     ? summary.successfulLoginLines.length
       ? `رُصد دخول ناجح بعد محاولات فاشلة (${summary.successfulLoginLines.length === 1 ? 'السطر' : 'الأسطر'}: ${summary.successfulLoginLines.map(formatNumber).join('، ')})`
       : 'رُصد دخول ناجح بعد محاولات فاشلة؛ رقم السطر غير متاح.'
     : 'لم يُرصد دخول ناجح بعد محاولات فاشلة.';
-  const evidenceById = new Map(caseResult.evidence.map((item) => [item.id, item]));
+  const evidenceById = new Map(result.evidence.map((item) => [item.id, item]));
   const totalFindingsBySeverity = summary.severityCounts.high
     + summary.severityCounts.medium
     + summary.severityCounts.low;
@@ -290,9 +291,9 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
   function printReport() {
     const timestamp = new Date().toISOString();
     setCaseResult({
-      ...caseResult,
-      actions: [...(caseResult.actions ?? []), {
-        id: `action-print-${timestamp}`,
+      ...result,
+      actions: [...(result.actions ?? []), {
+        id: `action-print-${globalThis.crypto?.randomUUID?.() ?? timestamp}`,
         kind: 'report-print-requested',
         timestamp,
         description: 'طلب حفظ التقرير بصيغة PDF.',
@@ -315,7 +316,7 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
           <label className="field">
             <span>أضف ملاحظاتك للتقرير</span>
             <textarea
-              value={caseResult.analystNotes ?? ''}
+              value={result.analystNotes ?? ''}
               onChange={(event) => setAnalystNotes(event.target.value)}
               rows={3}
               maxLength={5000}
@@ -332,29 +333,37 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
             <h2 id="report-title">تقرير فحص الأدلة الرقمية</h2>
           </div>
           <dl className="report-header-meta">
-            <div><dt>المرجع</dt><dd><bdi>{caseResult.caseReference}</bdi></dd></div>
-            <div><dt>المحلل</dt><dd><bdi>{caseResult.analystName || 'غير محدد'}</bdi></dd></div>
+            <div><dt>القضية</dt><dd><bdi>{result.caseName || result.caseReference}</bdi></dd></div>
+            <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
+            <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
             <div>
               <dt>تاريخ الإنشاء</dt>
               <dd><time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd>
             </div>
           </dl>
         </header>
-        {caseResult.isDemo && <p className="report-demo">بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>}
+        {result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
+        {result.isDemo && <p className="report-demo">بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>}
 
         <section className="report-section" aria-labelledby="report-summary-title">
           <h3 id="report-summary-title">الخلاصة</h3>
           <ul className="report-summary-lines">
             <li>
-              عدد المؤشرات حسب الخطورة: مرتفع {formatNumber(summary.severityCounts.high)} ·
+              عدد المؤشرات المحلية حسب الخطورة: مرتفع {formatNumber(summary.severityCounts.high)} ·
               متوسط {formatNumber(summary.severityCounts.medium)} · منخفض {formatNumber(summary.severityCounts.low)}
               {' '}({formatNumber(totalFindingsBySeverity)} إجمالًا)
             </li>
             <li>عدد المصادر المشبوهة: {formatNumber(summary.suspiciousSources.length)}</li>
-            <li>{successfulLoginSummary}</li>
-            <li>سلامة الأدلة: {integritySummary(caseResult.evidence)}</li>
+            {(result.codeSecurityScans ?? []).length > 0
+              && <li>مؤشرات فحص أمان الكود: {formatNumber(codeFindingCount)}</li>}
+            {hasLogAnalysis && <li>{successfulLoginSummary}</li>}
+            <li>التحليلات المكتملة: {formatNumber(completedAnalyses.length)}</li>
+            <li>سلامة الأدلة: {integritySummary(result.evidence)}</li>
+            {!attemptedAnalysis && <li>لم يبدأ أي تحليل بعد؛ الأرقام والنتائج تعكس البيانات المتاحة فقط.</li>}
           </ul>
         </section>
+
+        <AnalysisRunsSection runs={completedAnalyses} />
 
         {summary.suspiciousSources.length > 0 && (
           <section className="report-section" aria-labelledby="report-sources-title">
@@ -384,7 +393,7 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
           </section>
         )}
 
-        <section className="report-section" aria-labelledby="report-timeline-title">
+        {summary.sourceTimelines.length > 0 && <section className="report-section" aria-labelledby="report-timeline-title">
           <h3 id="report-timeline-title">الخط الزمني</h3>
           {summary.sourceTimelines.length > 0 ? (
             <div className="report-source-timelines">
@@ -404,9 +413,11 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
               ))}
             </div>
           ) : <p>لا توجد أحداث مرتبطة بمصدر مشبوه.</p>}
-        </section>
+        </section>}
 
-        <section className="report-section" aria-labelledby="report-findings-title">
+        <CodeSecuritySection caseResult={result} />
+
+        {hasCompletedAnalysis && <section className="report-section" aria-labelledby="report-findings-title">
           <h3 id="report-findings-title">المؤشرات</h3>
           {findingCount ? (
             <div className="report-table-wrap">
@@ -440,9 +451,9 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
               </table>
             </div>
           ) : <p>لم تُسجّل مؤشرات ضمن الفحوصات المنفذة.</p>}
-        </section>
+        </section>}
 
-        <section className="report-section" aria-labelledby="report-recommendations-title">
+        {hasCompletedAnalysis && <section className="report-section" aria-labelledby="report-recommendations-title">
           <h3 id="report-recommendations-title">التوصيات</h3>
           {summary.recommendations.length ? (
             <ul className="report-recommendations">
@@ -454,12 +465,20 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
               ))}
             </ul>
           ) : <p>لا توجد توصيات مرتبطة بالمؤشرات.</p>}
-        </section>
+        </section>}
+
+        {!hasCompletedAnalysis && <section className="report-section report-empty-analysis" aria-labelledby="report-empty-analysis-title">
+          <h3 id="report-empty-analysis-title">التحليل والنتائج</h3>
+          <p>{attemptedAnalysis
+            ? 'لم يكتمل أي تحليل بنجاح حتى الآن. راجع حالة الفحص في مساحة القضية قبل إصدار استنتاجات.'
+            : 'لم يبدأ أي تحليل بعد. اختر دليلًا وشغّل الأداة المناسبة لتظهر النتائج الفعلية هنا.'}</p>
+          <Link to="/case?section=analysis" className="button button-secondary">انتقل إلى التحليل</Link>
+        </section>}
 
         <section className="report-section" aria-labelledby="report-evidence-title">
           <h3 id="report-evidence-title">الأدلة</h3>
-          {caseResult.evidence.length
-            ? <EvidenceTable evidence={caseResult.evidence} />
+          {result.evidence.length
+            ? <EvidenceTable evidence={result.evidence} />
             : <p>لا توجد أدلة مرفقة بالقضية.</p>}
         </section>
 
@@ -474,6 +493,7 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
             ['log', 'حدود تحليل السجلات'],
             ['python', 'حدود تحليل Python'],
             ['image', 'حدود استخراج بيانات الصور'],
+            ['code', 'حدود فحص أمان الكود'],
             ['other', 'حدود الملفات الأخرى'],
           ] as const).map(([kind, title]) => {
             const limitations = summary.limitations.byEvidenceType[kind];
@@ -493,16 +513,17 @@ export default function Report({ embedded = false }: { embedded?: boolean }) {
 
         <section className="report-appendix" aria-labelledby="report-appendix-title">
           <h3 id="report-appendix-title">الملحق</h3>
-          <HashAppendix evidence={caseResult.evidence} />
-          <ExifAppendix evidence={caseResult.evidence} />
+          <HashAppendix evidence={result.evidence} />
+          <ExifAppendix evidence={result.evidence} />
+          <CaseActionsSection actions={result.actions} />
           <section className="report-section" aria-labelledby="report-notes-title">
             <h3 id="report-notes-title">ملاحظات المحلل</h3>
-            <p className="notes-content" dir="auto">{caseResult.analystNotes || 'لم تُضف ملاحظات.'}</p>
+            <p className="notes-content" dir="auto">{result.analystNotes || 'لم تُضف ملاحظات.'}</p>
           </section>
         </section>
       </article>
       <div className="page-actions no-print">
-        <Link to="/results" className="button button-secondary">العودة للنتائج</Link>
+        <Link to={embedded ? '/case?section=overview' : '/results'} className="button button-secondary">العودة للقضية</Link>
       </div>
     </div>
   );

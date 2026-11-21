@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import ComplianceReport from '../components/compliance/ComplianceReport';
 import DemoButton from '../components/DemoButton';
@@ -6,7 +6,7 @@ import EvidenceCard from '../components/EvidenceCard';
 import FindingCard from '../components/FindingCard';
 import ProcessingProgress from '../components/ProcessingProgress';
 import { useCase } from '../context/CaseContext';
-import { runEvidenceAnalysis } from '../services/analyzeCase';
+import { runEvidenceAnalysis } from '../services/caseWorkspace';
 import type { AnalysisStage, CaseResult, Evidence } from '../types/analysis';
 import Report from './Report';
 
@@ -43,26 +43,25 @@ function analysisLabel(evidence: Evidence): string | null {
 
 function evidenceFindingCount(caseResult: CaseResult, evidenceId: string): number {
   const localCount = caseResult.findings.filter((finding) => finding.evidenceId === evidenceId).length;
-  const codeScan = caseResult.codeSecurityScans?.find((scan) => scan.evidenceId === evidenceId)?.result;
-  return localCount + (codeScan?.linked_findings.length ?? 0) + (codeScan?.secrets_findings.length ?? 0);
+  const scan = caseResult.codeSecurityScans?.find((item) => item.evidenceId === evidenceId)?.result;
+  return localCount + (scan?.linked_findings.length ?? 0) + (scan?.secrets_findings.length ?? 0);
 }
 
-function analysisCount(caseResult: CaseResult): number {
-  return (caseResult.analysisRuns ?? []).filter((run) => run.status === 'completed').length;
+function totalFindingCount(caseResult: CaseResult): number {
+  return caseResult.findings.length + (caseResult.codeSecurityScans ?? []).reduce((sum, scan) =>
+    sum + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
 }
 
 function CaseOverview({ caseResult, onNavigate }: {
   caseResult: CaseResult;
   onNavigate: (section: WorkspaceSection) => void;
 }) {
-  const recentActions = [...(caseResult.actions ?? [])].sort((left, right) =>
-    right.timestamp.localeCompare(left.timestamp)).slice(0, 5);
-  const findingCount = caseResult.findings.length
-    + (caseResult.codeSecurityScans ?? []).reduce((count, scan) =>
-      count + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
-
+  const actions = [...(caseResult.actions ?? [])].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 5);
+  const indicatorCount = caseResult.findings.length + (caseResult.codeSecurityScans ?? []).reduce((sum, scan) =>
+    sum + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
+  const completedCount = (caseResult.analysisRuns ?? []).filter((run) => run.status === 'completed').length;
   return (
-    <section aria-labelledby="case-overview-title" className="workspace-panel case-overview">
+    <section className="workspace-panel case-overview" aria-labelledby="case-overview-title">
       <div className="case-overview-intro">
         <div>
           <p className="eyebrow">ملخص القضية</p>
@@ -77,8 +76,8 @@ function CaseOverview({ caseResult, onNavigate }: {
       </div>
       <div className="workspace-metrics">
         <div><strong>{caseResult.evidence.length.toLocaleString('en-US')}</strong><span>أدلة مسجلة</span></div>
-        <div><strong>{analysisCount(caseResult).toLocaleString('en-US')}</strong><span>تحليلات مكتملة</span></div>
-        <div><strong>{findingCount.toLocaleString('en-US')}</strong><span>مؤشرات متاحة</span></div>
+        <div><strong>{completedCount.toLocaleString('en-US')}</strong><span>تحليلات مكتملة</span></div>
+        <div><strong>{indicatorCount.toLocaleString('en-US')}</strong><span>مؤشرات متاحة</span></div>
       </div>
       <div className="workspace-next-actions">
         <button type="button" className="button button-primary" onClick={() => onNavigate('analysis')}>اختر تحليلًا لبدئه</button>
@@ -87,16 +86,12 @@ function CaseOverview({ caseResult, onNavigate }: {
       </div>
       <section className="recent-actions" aria-labelledby="recent-actions-title">
         <h3 id="recent-actions-title">آخر الإجراءات</h3>
-        {recentActions.length ? (
-          <ol>
-            {recentActions.map((action) => (
-              <li key={action.id}>
-                <span>{action.description}</span>
-                <time dateTime={action.timestamp}>{new Date(action.timestamp).toLocaleString('ar-SA-u-nu-latn')}</time>
-              </li>
-            ))}
-          </ol>
-        ) : <p>تظهر هنا إجراءات القضية التي يسجلها التطبيق.</p>}
+        {actions.length ? <ol>{actions.map((action) => (
+          <li key={action.id}>
+            <span>{action.description}</span>
+            <time dateTime={action.timestamp}>{new Date(action.timestamp).toLocaleString('ar-SA-u-nu-latn')}</time>
+          </li>
+        ))}</ol> : <p>تظهر هنا إجراءات القضية التي يسجلها التطبيق.</p>}
       </section>
       <p className="action-log-note">سجل الإجراءات يوثّق التفاعلات داخل التطبيق، ولا يُعد سلسلة حيازة قانونية.</p>
     </section>
@@ -110,26 +105,22 @@ function EvidenceSection({ caseResult }: { caseResult: CaseResult }) {
         <div><p className="eyebrow">الملفات المسجلة</p><h2 id="case-evidence-title">الأدلة</h2></div>
         <span>{caseResult.evidence.length.toLocaleString('en-US')} أدلة</span>
       </header>
-      {caseResult.evidence.length ? (
-        <div className="evidence-list">
-          {caseResult.evidence.map((evidence) => (
-            <EvidenceCard key={evidence.id} evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)} />
-          ))}
-        </div>
-      ) : <p className="empty-state">لم تُسجّل أدلة في هذه القضية.</p>}
+      {caseResult.evidence.length ? <div className="evidence-list">
+        {caseResult.evidence.map((evidence) => (
+          <EvidenceCard key={evidence.id} evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)} />
+        ))}
+      </div> : <p className="empty-state">لم تُسجّل أدلة في هذه القضية.</p>}
       <details className="case-action-details">
         <summary>سجل الإجراءات</summary>
         <p className="action-log-note">هذا سجل لإجراءات التطبيق، وليس سجل سلسلة حيازة قانونيًا.</p>
-        {(caseResult.actions ?? []).length ? (
-          <ol>
-            {[...(caseResult.actions ?? [])].sort((left, right) => left.timestamp.localeCompare(right.timestamp)).map((action) => (
-              <li key={action.id}>
-                <span>{action.description}</span>
-                <time dateTime={action.timestamp}>{new Date(action.timestamp).toLocaleString('ar-SA-u-nu-latn')}</time>
-              </li>
-            ))}
-          </ol>
-        ) : <p>لا توجد إجراءات مسجلة.</p>}
+        <ol>
+          {[...(caseResult.actions ?? [])].sort((a, b) => a.timestamp.localeCompare(b.timestamp)).map((action) => (
+            <li key={action.id}>
+              <span>{action.description}</span>
+              <time dateTime={action.timestamp}>{new Date(action.timestamp).toLocaleString('ar-SA-u-nu-latn')}</time>
+            </li>
+          ))}
+        </ol>
       </details>
     </section>
   );
@@ -164,7 +155,7 @@ function AnalysisSection({ caseResult, onRun, busyEvidenceId, stage, error }: {
                 </div>
                 <button type="button" className="button button-secondary" disabled={!label || Boolean(busyEvidenceId)}
                   onClick={() => onRun(evidence.id)}>
-                  {running ? 'جارٍ الفحص…' : lastRun?.status === 'completed' ? 'إعادة الفحص' : 'ابدأ الفحص'}
+                  {running ? 'جارٍ الفحص…' : lastRun?.status === 'completed' ? 'إعادة التحليل' : 'ابدأ التحليل'}
                 </button>
               </div>
               {evidence.analysisStatus && <p className="muted">{evidence.analysisStatus}</p>}
@@ -179,36 +170,28 @@ function AnalysisSection({ caseResult, onRun, busyEvidenceId, stage, error }: {
 }
 
 function FindingsSection({ caseResult }: { caseResult: CaseResult }) {
-  const codeScans = caseResult.codeSecurityScans ?? [];
-  const hasResults = caseResult.findings.length > 0 || codeScans.some((scan) => scan.result);
+  const scans = caseResult.codeSecurityScans ?? [];
+  const hasResults = caseResult.findings.length > 0 || scans.some((scan) => scan.result);
   return (
     <section className="workspace-panel" aria-labelledby="case-findings-title">
       <header className="workspace-section-heading">
         <div><p className="eyebrow">المخرجات الفعلية</p><h2 id="case-findings-title">النتائج</h2></div>
       </header>
-      {caseResult.findings.length > 0 ? (
-        <div className="findings-list">
-          {caseResult.findings.map((finding) => <FindingCard key={finding.id} finding={finding} />)}
-        </div>
-      ) : <p className="empty-state">لا توجد مؤشرات من التحليلات المحلية المكتملة.</p>}
-      {codeScans.map((scan) => (
+      {caseResult.findings.length ? <div className="findings-list">
+        {caseResult.findings.map((finding) => <FindingCard key={finding.id} finding={finding} />)}
+      </div> : <p className="empty-state">لا توجد مؤشرات من التحليلات المحلية المكتملة.</p>}
+      {scans.map((scan) => (
         <section className="case-code-results" key={scan.evidenceId} aria-label={`نتائج فحص ${scan.filename}`}>
           <h3>فحص أمان الكود: <bdi dir="ltr">{scan.filename}</bdi></h3>
-          {scan.result ? (
-            <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-          ) : (
-            <p className={scan.status === 'failed' ? 'form-error' : 'empty-state'}>
-              {scan.error || 'لم تُسجّل نتيجة فحص أمان الكود.'}
-            </p>
-          )}
+          {scan.result
+            ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
+            : <p className={scan.status === 'failed' ? 'form-error' : 'empty-state'}>{scan.error || 'لم تُسجّل نتيجة فحص أمان الكود.'}</p>}
         </section>
       ))}
-      {!hasResults && (
-        <div className="workspace-empty-action">
-          <p>لا تظهر النتائج إلا بعد تشغيل تحليل يدوي. يمكنك بدءه من قسم التحليل.</p>
-          <Link to="/case?section=analysis" className="button button-primary">انتقل إلى التحليل</Link>
-        </div>
-      )}
+      {!hasResults && <div className="workspace-empty-action">
+        <p>لا تظهر النتائج إلا بعد تشغيل تحليل يدوي. يمكنك بدءه من قسم التحليل.</p>
+        <Link to="/case?section=analysis" className="button button-primary">انتقل إلى التحليل</Link>
+      </div>}
       {hasResults && <p className="results-caveat">المؤشرات للمراجعة، ولا تثبت وقوع اختراق أو تحدد هوية فاعل.</p>}
     </section>
   );
@@ -218,21 +201,15 @@ export default function Results({ initialSection }: { initialSection?: Workspace
   const { caseResult, setCaseResult } = useCase();
   const location = useLocation();
   const navigate = useNavigate();
-  const [section, setSection] = useState<WorkspaceSection>(() =>
-    currentSection(location.pathname, location.search, initialSection));
+  const section = currentSection(location.pathname, location.search, initialSection);
   const [busyEvidenceId, setBusyEvidenceId] = useState<string | null>(null);
   const [stage, setStage] = useState<AnalysisStage | null>(null);
   const [analysisError, setAnalysisError] = useState('');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  useEffect(() => {
-    setSection(currentSection(location.pathname, location.search, initialSection));
-  }, [initialSection, location.pathname, location.search]);
-
   if (!caseResult) return <Navigate to="/intake" replace />;
+  const activeCase = caseResult;
 
   function navigateSection(next: WorkspaceSection) {
-    setSection(next);
     navigate(`/case?section=${next}`);
   }
 
@@ -240,18 +217,18 @@ export default function Results({ initialSection }: { initialSection?: Workspace
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
-      : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + sections.length) % sections.length;
+      : (currentIndex + (event.key === 'ArrowLeft' ? 1 : -1) + sections.length) % sections.length;
     navigateSection(sections[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   }
 
   async function handleAnalysis(evidenceId: string) {
-    if (!caseResult || busyEvidenceId) return;
+    if (busyEvidenceId) return;
     setBusyEvidenceId(evidenceId);
     setAnalysisError('');
     setStage('pre-hash');
     try {
-      const output = await runEvidenceAnalysis(caseResult, evidenceId, setStage);
+      const output = await runEvidenceAnalysis(activeCase, evidenceId, setStage);
       setCaseResult(output.caseResult);
       if (output.error) setAnalysisError(output.error);
     } catch (cause) {
@@ -275,28 +252,21 @@ export default function Results({ initialSection }: { initialSection?: Workspace
           {caseResult.isDemo && <DemoButton label="إعادة ضبط الديمو" className="button button-secondary" />}
         </div>
       </header>
-
       <div className="workspace-tabs" role="tablist" aria-label="أقسام القضية">
         {sections.map(({ id, label }, index) => (
-          <button
-            key={id}
-            ref={(element) => { tabRefs.current[index] = element; }}
-            id={`workspace-tab-${id}`}
-            type="button"
-            role="tab"
-            aria-controls="workspace-panel"
-            aria-selected={section === id}
-            tabIndex={section === id ? 0 : -1}
-            onClick={() => navigateSection(id)}
-            onKeyDown={(event) => moveTab(event, index)}
-          >
+          <button key={id} ref={(element) => { tabRefs.current[index] = element; }}
+            id={`workspace-tab-${id}`} type="button" role="tab" aria-controls="workspace-panel"
+            aria-selected={section === id} tabIndex={section === id ? 0 : -1}
+            onClick={() => navigateSection(id)} onKeyDown={(event) => moveTab(event, index)}>
             {label}
             {id === 'evidence' && <span>{caseResult.evidence.length.toLocaleString('en-US')}</span>}
-            {id === 'findings' && <span>{caseResult.findings.length.toLocaleString('en-US')}</span>}
+            {id === 'findings' && <span>{totalFindingCount(caseResult).toLocaleString('en-US')}</span>}
           </button>
         ))}
       </div>
-
+      {caseResult.isDemo && <p className="demo-ready-note" role="status">
+        تم تجهيز القضية والأدلة. اختر أحد الملفات وابدأ التحليل لاستعراض النتائج.
+      </p>}
       <div id="workspace-panel" className="workspace-content" role="tabpanel" aria-labelledby={`workspace-tab-${section}`}>
         {section === 'overview' && <CaseOverview caseResult={caseResult} onNavigate={navigateSection} />}
         {section === 'evidence' && <EvidenceSection caseResult={caseResult} />}
@@ -304,7 +274,6 @@ export default function Results({ initialSection }: { initialSection?: Workspace
         {section === 'findings' && <FindingsSection caseResult={caseResult} />}
         {section === 'report' && <Report embedded />}
       </div>
-
       <div className="workspace-footer-actions">
         <Link to="/intake" className="text-button">إنشاء قضية أخرى</Link>
       </div>

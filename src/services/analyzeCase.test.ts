@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { analyzeCase } from './analyzeCase';
+import { registerCase } from './caseWorkspace';
 import { createDemoFiles } from './demo';
-import { analyzeLog, getSuccessfulLoginLine } from './analysis/logRules';
-import { scanPython } from './analysis/codeRules';
 import { sha256 } from './forensics/hashing';
 
 describe('case analysis integration', () => {
@@ -89,40 +88,25 @@ describe('case analysis integration', () => {
     );
   });
 
-  it('runs the bundled demo files through the same analyzers used for uploaded files', async () => {
-    const files = createDemoFiles();
-    const demo = await analyzeCase({
+  it('registers bundled demo evidence without automatically running analysis', async () => {
+    const files = await createDemoFiles();
+    const demo = await registerCase({
       caseReference: 'DEMO-001',
+      caseName: 'قضية تدريبية',
       analystName: 'بيانات تدريبية',
       files,
       isDemo: true,
     });
     expect(demo.isDemo).toBe(true);
-    expect(demo.evidence.map((item) => item.filename)).toEqual(['training-access.log', 'training-example.py']);
-    expect(demo.findings.map((finding) => finding.ruleId)).toEqual([
-      'LOG-002', 'LOG-002', 'LOG-002', 'LOG-002', 'LOG-002',
-      'LOG-001', 'LOG-003', 'LOG-004', 'LOG-005', 'LOG-005', 'CODE-001', 'CODE-002',
+    expect(demo.evidence.map((item) => item.filename)).toEqual([
+      'training-photo.png', 'training-access.log', 'training-code.zip',
     ]);
-    const sensitiveFindings = demo.findings.filter((finding) => finding.ruleId === 'LOG-002');
-    expect(sensitiveFindings).toHaveLength(5);
-    const successfulSensitiveFile = sensitiveFindings.find((finding) => finding.title.endsWith('/.env.bak'));
-    expect(successfulSensitiveFile?.severity).toBe('high');
-    expect(sensitiveFindings.filter((finding) => finding !== successfulSensitiveFile)
-      .every((finding) => finding.severity === 'medium')).toBe(true);
-
-    const successfulLogin = demo.findings.find((finding) => finding.ruleId === 'LOG-004');
-    expect(successfulLogin).toBeDefined();
-    expect(getSuccessfulLoginLine(successfulLogin!)).toBe(12);
-    expect(demo.findings.some((finding) => finding.evidence.sourceIp === '10.0.5.21')).toBe(false);
-
-    expect(demo.findings).toEqual([
-      ...analyzeLog(await files[0].text(), 'ev-1'),
-      ...scanPython(await files[1].text(), 'ev-2'),
-    ]);
+    expect(demo.findings).toEqual([]);
+    expect(demo.analysisRuns).toEqual([]);
+    expect(demo.evidence.every((item) => item.analysisStatus?.includes('جاهز للتحليل'))).toBe(true);
     const expected = await Promise.all(files.map(sha256));
     expect(demo.evidence.map((item) => item.preAnalysisHash?.sha256)).toEqual(expected);
-    expect(demo.evidence.map((item) => item.postAnalysisHash?.sha256)).toEqual(expected);
-    expect(demo.evidence.every((item) => item.integrityStatus === 'verified')).toBe(true);
+    expect(demo.evidence.every((item) => item.postAnalysisHash === undefined)).toBe(true);
   });
 
   it('does not read oversized text files into an analysis engine', async () => {
@@ -158,8 +142,8 @@ describe('case analysis integration', () => {
       expect(item.file).toBe(files[index]);
       expect(item.preAnalysisHash?.sha256).toBe(expected[index]);
       expect(item.postAnalysisHash?.sha256).toBe(expected[index]);
-      expect(Date.parse(item.preAnalysisHash!.calculatedAt)).toBeLessThanOrEqual(Date.parse(item.analyzedAt));
-      expect(Date.parse(item.postAnalysisHash!.calculatedAt)).toBeGreaterThanOrEqual(Date.parse(item.analyzedAt));
+      expect(Date.parse(item.preAnalysisHash!.calculatedAt)).toBeLessThanOrEqual(Date.parse(item.analyzedAt!));
+      expect(Date.parse(item.postAnalysisHash!.calculatedAt)).toBeGreaterThanOrEqual(Date.parse(item.analyzedAt!));
     });
   });
 

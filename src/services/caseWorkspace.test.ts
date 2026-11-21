@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { registerCase, runEvidenceAnalysis } from './caseWorkspace';
+import { createDemoFiles } from './demo';
+
+describe('case workspace', () => {
+  it('registers evidence without running analyzers, then analyzes only the selected evidence', async () => {
+    const result = await registerCase({
+      caseName: 'قضية اختبار',
+      caseReference: 'CASE-MANUAL',
+      files: [
+        new File([
+          '203.0.113.45 - - [01/Jan/2026:00:00:00 +0000] "GET /.env HTTP/1.1" 404 12 "-" "test"',
+        ], 'access.log', { type: 'text/plain' }),
+        new File(['print(1)'], 'sample.py', { type: 'text/plain' }),
+      ],
+    });
+
+    expect(result.findings).toEqual([]);
+    expect(result.analysisRuns).toEqual([]);
+    expect(result.evidence.every((item) => item.postAnalysisHash === undefined)).toBe(true);
+
+    const output = await runEvidenceAnalysis(result, 'ev-1');
+    expect(output.error).toBeUndefined();
+    expect(output.caseResult.findings.map((finding) => finding.ruleId)).toEqual(['LOG-002']);
+    expect(output.caseResult.analysisRuns?.[0]).toMatchObject({ evidenceId: 'ev-1', kind: 'apache-log', status: 'completed' });
+    expect(output.caseResult.analysisRuns).toHaveLength(1);
+    expect(output.caseResult.evidence[1].analyzedAt).toBeUndefined();
+    expect(output.caseResult.actions?.some((action) => action.kind === 'analysis-completed')).toBe(true);
+  });
+
+  it('produces log indicators from the bundled demo only after the visitor starts that analysis', async () => {
+    const caseResult = await registerCase({
+      caseReference: 'DEMO-001',
+      caseName: 'قضية تدريبية',
+      files: await createDemoFiles(),
+      isDemo: true,
+    });
+    expect(caseResult.findings).toEqual([]);
+
+    const output = await runEvidenceAnalysis(caseResult, 'ev-2');
+    expect(output.caseResult.findings.map((finding) => finding.ruleId)).toEqual(
+      expect.arrayContaining(['LOG-001', 'LOG-002', 'LOG-003', 'LOG-004', 'LOG-005']),
+    );
+    expect(output.caseResult.findings.every((finding) => finding.evidenceId === 'ev-2')).toBe(true);
+    expect(output.caseResult.codeSecurityScans).toEqual([]);
+  });
+});
