@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import ComplianceReport from '../components/compliance/ComplianceReport';
 import { useCase } from '../context/CaseContext';
 import {
   evidenceType,
@@ -10,7 +11,7 @@ import {
 } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
 import { buildReportSummary } from '../utils/reportSummary';
-import type { Evidence, Finding, HashSnapshot } from '../types/analysis';
+import type { CaseAnalysisKind, CaseAnalysisRun, Evidence, Finding, HashSnapshot } from '../types/analysis';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -174,7 +175,7 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
         return (
           <article className="report-appendix-item" key={item.id}>
             <h4><bdi>{item.filename}</bdi></h4>
-            {item.metadataStatus && <p>{item.metadataStatus}</p>}
+            <p>{item.metadataStatus ?? 'لم يُشغّل استخراج EXIF بعد.'}</p>
             {metadata.length > 0 ? (
               <dl className="report-metadata-grid">
                 {metadata.map(([key, value]) => (
@@ -184,7 +185,7 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
                   </div>
                 ))}
               </dl>
-            ) : <p>لا توجد بيانات EXIF مسجلة.</p>}
+            ) : item.metadataStatus ? <p>لا توجد بيانات EXIF مسجلة.</p> : null}
             {hasGps && <p className="report-warning">قد تتضمن البيانات موقعًا دقيقًا؛ راجعها قبل مشاركة التقرير.</p>}
           </article>
         );
@@ -193,13 +194,88 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
   );
 }
 
-export default function Report() {
-  const { caseResult, setAnalystNotes } = useCase();
+const analysisLabels: Record<CaseAnalysisKind, string> = {
+  'image-metadata': 'استخراج بيانات الصورة',
+  'apache-log': 'تحليل سجل Apache',
+  'python-static': 'فحص Python الساكن',
+  'code-security': 'فحص أمان الكود',
+};
+
+function AnalysisRunsSection({ runs }: { runs: CaseAnalysisRun[] }) {
+  if (!runs.length) return null;
+  return (
+    <section className="report-section" aria-labelledby="report-analysis-title">
+      <h3 id="report-analysis-title">التحليلات المنفذة</h3>
+      <div className="report-analysis-list">
+        {runs.map((run) => (
+          <article key={run.id} className="report-analysis-item">
+            <strong>{analysisLabels[run.kind]}</strong>
+            <span><bdi dir="ltr">{run.evidenceId}</bdi></span>
+            <span>{run.status === 'completed' ? 'مكتمل' : run.status === 'failed' ? 'لم يكتمل' : 'قيد التنفيذ'}</span>
+            <time dateTime={run.startedAt}>{new Date(run.startedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
+            {run.summary && <p>{run.summary}</p>}
+            {run.error && <p className="report-warning">{run.error}</p>}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CodeSecuritySection({ caseResult }: { caseResult: NonNullable<ReturnType<typeof useCase>['caseResult']> }) {
+  const scans = caseResult.codeSecurityScans ?? [];
+  if (!scans.length) return null;
+  return (
+    <section className="report-section" aria-labelledby="report-code-security-title">
+      <h3 id="report-code-security-title">فحص أمان الكود</h3>
+      {scans.map((scan) => (
+        <article key={scan.evidenceId} className="report-code-scan">
+          {scan.result ? (
+            <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
+          ) : (
+            <div className="report-analysis-item">
+              <h4><bdi dir="ltr">{scan.filename}</bdi></h4>
+              <p className={scan.status === 'failed' ? 'report-warning' : ''}>
+                {scan.error || 'لم تُسجّل نتيجة لهذا الفحص.'}
+              </p>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function CaseActionsSection({ actions }: { actions: NonNullable<ReturnType<typeof useCase>['caseResult']>['actions'] }) {
+  if (!actions?.length) return null;
+  return (
+    <section className="report-section" aria-labelledby="report-actions-title">
+      <h3 id="report-actions-title">سجل الإجراءات داخل التطبيق</h3>
+      <ol className="report-actions-list">
+        {[...actions].sort((left, right) => left.timestamp.localeCompare(right.timestamp)).map((action) => (
+          <li key={action.id}>
+            <span>{action.description}</span>
+            <time dateTime={action.timestamp}>{new Date(action.timestamp).toLocaleString('ar-SA-u-nu-latn')}</time>
+          </li>
+        ))}
+      </ol>
+      <p className="report-warning">هذا سجل للتفاعلات المسجلة داخل التطبيق، ولا يُعد سلسلة حيازة قانونية.</p>
+    </section>
+  );
+}
+
+export default function Report({ embedded = false }: { embedded?: boolean }) {
+  const { caseResult, setAnalystNotes, setCaseResult } = useCase();
   const [generatedAt] = useState(() => new Date().toISOString());
   if (!caseResult) return <Navigate to="/intake" replace />;
 
   const summary = buildReportSummary(caseResult);
-  const findingCount = caseResult.findings.length;
+  const localFindingCount = caseResult.findings.length;
+  const codeFindingCount = (caseResult.codeSecurityScans ?? []).reduce((count, scan) =>
+    count + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
+  const findingCount = localFindingCount + codeFindingCount;
+  const completedAnalyses = (caseResult.analysisRuns ?? []).filter((run) => run.status === 'completed');
+  const hasAttemptedAnalysis = (caseResult.analysisRuns ?? []).length > 0;
   const hasSuccessfulLogin = caseResult.findings.some((finding) => finding.ruleId === 'LOG-004');
   const successfulLoginSummary = hasSuccessfulLogin
     ? summary.successfulLoginLines.length
@@ -211,11 +287,25 @@ export default function Report() {
     + summary.severityCounts.medium
     + summary.severityCounts.low;
 
+  function printReport() {
+    const timestamp = new Date().toISOString();
+    setCaseResult({
+      ...caseResult,
+      actions: [...(caseResult.actions ?? []), {
+        id: `action-print-${timestamp}`,
+        kind: 'report-print-requested',
+        timestamp,
+        description: 'طلب حفظ التقرير بصيغة PDF.',
+      }],
+    });
+    window.setTimeout(() => window.print(), 0);
+  }
+
   return (
-    <main className="page-shell report-page">
+    <div className={`page-shell report-page${embedded ? ' report-embedded' : ''}`}>
       <header className="page-heading report-toolbar no-print">
         <h1>معاينة التقرير</h1>
-        <button type="button" className="button button-primary" onClick={() => window.print()}>
+        <button type="button" className="button button-primary" onClick={printReport}>
           حفظ التقرير PDF <span aria-hidden="true">↗</span>
         </button>
       </header>
@@ -414,6 +504,6 @@ export default function Report() {
       <div className="page-actions no-print">
         <Link to="/results" className="button button-secondary">العودة للنتائج</Link>
       </div>
-    </main>
+    </div>
   );
 }

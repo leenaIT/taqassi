@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import DemoButton from '../components/DemoButton';
-import ProcessingProgress from '../components/ProcessingProgress';
-import type { AnalysisStage } from '../types/analysis';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 const features = [
@@ -10,17 +7,17 @@ const features = [
   ['فحص الملفات', 'تعرّف على نوع الملف الحقيقي، واحسب بصمته الرقمية SHA-256 للمساعدة في التحقق من سلامته.'],
   ['تحليل الصور', 'استخرج البيانات الوصفية EXIF، مثل تاريخ الالتقاط ونوع الكاميرا والموقع الجغرافي إذا كانت متوفرة.'],
   ['تحليل السجلات', 'راجع السجلات الأمنية وحدد مؤشرات مثل محاولات تسجيل الدخول المتكررة والمسارات الحساسة والأخطاء غير المعتادة.'],
-  ['تحليل أمان الأكواد', 'استعرض مؤشرات الثغرات البرمجية، ومواقعها وأسبابها والتوصيات المرتبطة بها، مع مراجعة المكتبات وربط بعض النتائج بضوابط NCA ذات العلاقة.'],
+  ['تحليل أمان الأكواد', 'شغّل فحص Semgrep وGitleaks يدويًا، وراجع مؤشرات الكود ومواقعها وأسبابها وربط النتائج المتاح بضوابط NCA.'],
   ['توثيق الأدلة', 'نظّم معلومات الأدلة والإجراءات المرتبطة بها في سجل يساعد على تتبع ما حدث خلال التحقيق.'],
   ['تنظيم النتائج', 'استعرض الملاحظات الأمنية المرتبطة بكل دليل، مع توضيح موقع المشكلة وتفاصيلها.'],
   ['إعداد التقارير', 'اجمع معلومات القضية والأدلة والملاحظات الأمنية في تقرير PDF منظم.'],
 ];
 
 const steps = [
-  ['أنشئ قضية', 'أدخل معلومات القضية واسم المحقق.'],
-  ['أضف الأدلة', 'أرفق الملفات أو الصور أو السجلات أو الأكواد التي تريد مراجعتها.'],
-  ['استعرض النتائج', 'انتقل بين أدوات التحليل وراجع المعلومات والملاحظات المرتبطة بكل دليل.'],
-  ['أصدر التقرير', 'راجع نتائج القضية وأنشئ تقريرًا يحتوي على الأدلة والملاحظات والتوصيات.'],
+  ['أنشئ قضية', 'أدخل اسم القضية والمحلل ووصفًا مختصرًا عند الحاجة.'],
+  ['أضف الأدلة', 'أرفق الملفات والصور والسجلات أو أرشيف المشروع البرمجي.'],
+  ['شغّل التحليل', 'اختر أداة التحليل يدويًا لكل دليل وراجع نتائجها الفعلية.'],
+  ['أصدر التقرير', 'اجمع معلومات القضية والأدلة والتحليلات المكتملة في تقرير واحد.'],
 ];
 
 const previewLabels = ['فحص الأدلة', 'تحليل النتائج', 'تقرير التحقيق'];
@@ -58,31 +55,30 @@ function PreviewContent({ selected }: { selected: number }) {
       <div className="preview-frame-head"><span>تقرير فحص الأدلة الرقمية</span><span>TAQASSI / PDF</span></div>
       <div className="preview-record">
         <strong>ملخص القضية <span className="mini-tag">بيانات تدريبية</span></strong>
-        <p>12 مؤشرًا · مصدران مشبوهان · رُصد دخول ناجح</p>
+        <p>المؤشرات والمصادر والتوصيات تُحسب من التحليلات المكتملة.</p>
         <div className="preview-stamp"><span>معلومات الأدلة</span><span>الملاحظات الأمنية</span><span>التوصيات</span></div>
       </div>
-      <div className="preview-lines">sha256 · قبل التحليل &nbsp; / &nbsp; بعد التحليل<br />التقرير يجمع الأدلة والنتائج وحدود التحليل.</div>
+      <div className="preview-lines">SHA-256 · بصمات الدليل<br />التقرير يجمع ما توفر فعليًا من أدلة ونتائج وحدود التحليل.</div>
     </>;
   }
 
   return <>
     <div className="preview-frame-head"><span>الأدلة المضافة</span><span>CASE / DEMO</span></div>
     <div className="preview-record">
-      <strong><bdi dir="ltr">training-access.log</bdi></strong>
-      <p>سجل نصي · SHA-256 قبل التحليل وبعده · بيانات تدريبية اصطناعية</p>
+      <strong>ملفات القضية <span className="mini-tag">جاهزة للتحليل</span></strong>
+      <p><bdi dir="ltr">training-photo.png</bdi> · <bdi dir="ltr">training-access.log</bdi> · <bdi dir="ltr">training-code.zip</bdi></p>
       <div className="preview-lines">
           <div><span className="hit">203.0.113.45</span> POST /login 401</div>
           <div><span className="hit">203.0.113.45</span> POST /login 401</div>
           <div>203.0.113.45 GET /.env 404</div>
       </div>
     </div>
-    <div className="preview-stamp"><span>2 ملفات تدريبية</span><span><bdi dir="ltr">training-example.py</bdi></span><span>بصمة رقمية</span></div>
+    <div className="preview-stamp"><span>بصمة SHA-256</span><span>لا تحليل تلقائي</span><span>بيانات اصطناعية</span></div>
   </>;
 }
 
 export default function Landing() {
   const [selectedPreview, setSelectedPreview] = useState(0);
-  const [demoStage, setDemoStage] = useState<AnalysisStage | null>(null);
   const previewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
@@ -134,13 +130,10 @@ export default function Landing() {
           <div className="hero-text" data-reveal>
             <span className="land-kicker">منصة للتحقيق الرقمي</span>
             <h1 id="hero-title">توثيق الأدلة الرقمية وتحليلها الأولي</h1>
-            <p>منصة تساعد على جمع الأدلة الرقمية وتنظيمها وتحليلها، من خلال فحص الملفات والصور والسجلات والأكواد البرمجية، وعرض النتائج والملاحظات الأمنية في تقرير واحد.</p>
+            <p>منصة تساعد على تنظيم الأدلة الرقمية وتحليل الملفات والصور والسجلات والأكواد البرمجية، وعرض النتائج في تقرير واحد.</p>
             <div className="hero-actions">
               <Link to="/intake" className="land-button">ابدأ التحقيق <span className="arrow" aria-hidden="true">←</span></Link>
-              <DemoButton onProgress={setDemoStage} label="جرّب بيانات تدريبية" className="land-button secondary" />
-              <button type="button" className="land-button secondary" onClick={() => scrollToSection('features')}>تعرّف على المميزات</button>
             </div>
-            {demoStage && <ProcessingProgress stage={demoStage} />}
             <div className="hero-note">منهج واضح من إضافة الدليل إلى التقرير</div>
           </div>
         </div>
