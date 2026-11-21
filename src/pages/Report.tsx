@@ -16,6 +16,16 @@ function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
 }
 
+function formatHashTime(timestamp: string): string {
+  return new Date(timestamp).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hourCycle: 'h23',
+  });
+}
+
 function formatLines(lines?: number[]): string {
   if (!lines?.length) return '—';
   const ordered = [...new Set(lines)].sort((left, right) => left - right);
@@ -32,7 +42,7 @@ function ReportHash({ label, snapshot }: { label: string; snapshot?: HashSnapsho
         {snapshot ? (
           <>
             <code dir="ltr">{snapshot.sha256}</code>
-            <time dateTime={snapshot.calculatedAt}>{new Date(snapshot.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
+            <time dateTime={snapshot.calculatedAt}>{formatHashTime(snapshot.calculatedAt)}</time>
           </>
         ) : 'غير متاح'}
       </dd>
@@ -120,24 +130,33 @@ function HashAppendix({ evidence }: { evidence: Evidence[] }) {
   return (
     <section className="report-section" aria-labelledby="report-hashes-title">
       <h3 id="report-hashes-title">البصمات الكاملة ومقارنتها</h3>
-      {evidence.length ? evidence.map((item) => (
-        <article className="report-appendix-item" key={item.id}>
-          <h4><bdi>{item.filename}</bdi></h4>
-          <dl className="report-hash-grid">
-            <ReportHash label="SHA-256 قبل التحليل" snapshot={item.preAnalysisHash} />
-            <ReportHash label="SHA-256 بعد التحليل" snapshot={item.postAnalysisHash} />
-            {item.expectedHash && (
-              <div>
-                <dt>البصمة المرجعية</dt>
-                <dd>
-                  <code dir="ltr">{item.expectedHash}</code>
-                  <span>نتيجة المقارنة: {referenceLabels[item.hashVerification ?? 'unverified']}</span>
-                </dd>
-              </div>
+      {evidence.length ? evidence.map((item) => {
+        const duration = item.preAnalysisHash && item.postAnalysisHash
+          ? new Date(item.postAnalysisHash.calculatedAt).getTime()
+            - new Date(item.preAnalysisHash.calculatedAt).getTime()
+          : null;
+        return (
+          <article className="report-appendix-item" key={item.id}>
+            <h4><bdi>{item.filename}</bdi></h4>
+            <dl className="report-hash-grid">
+              <ReportHash label="SHA-256 قبل التحليل" snapshot={item.preAnalysisHash} />
+              <ReportHash label="SHA-256 بعد التحليل" snapshot={item.postAnalysisHash} />
+              {item.expectedHash && (
+                <div>
+                  <dt>البصمة المرجعية</dt>
+                  <dd>
+                    <code dir="ltr">{item.expectedHash}</code>
+                    <span>نتيجة المقارنة: {referenceLabels[item.hashVerification ?? 'unverified']}</span>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {duration !== null && Number.isFinite(duration) && (
+              <p>مدة الفحص بين البصمتين: {formatNumber(duration)} ملّي ثانية</p>
             )}
-          </dl>
-        </article>
-      )) : <p>لا توجد أدلة لعرض بصماتها.</p>}
+          </article>
+        );
+      }) : <p>لا توجد أدلة لعرض بصماتها.</p>}
     </section>
   );
 }

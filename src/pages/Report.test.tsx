@@ -168,6 +168,8 @@ describe('digital evidence report', () => {
     expect(html.indexOf('LOG-002')).toBeLessThan(html.indexOf('CODE-002'));
     expect(html).toMatch(/و\s+\d+ أخرى/);
     expect(html).toContain('نتيجة المقارنة');
+    expect(html).toMatch(/\d{2}:\d{2}:\d{2}\.\d{3}/);
+    expect(html).toContain('مدة الفحص بين البصمتين: 60,000 ملّي ثانية');
     expect(html).toContain('قد تتضمن البيانات موقعًا دقيقًا');
     expect(html).toContain('ملاحظة مرتبطة بالقضية.');
     expect(html).toContain('لا يثبت التقرير وقوع اختراق أو هوية فاعل');
