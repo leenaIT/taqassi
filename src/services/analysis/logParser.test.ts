@@ -20,6 +20,22 @@ describe('Apache log parsing', () => {
     expect(parsed.malformedLineNumbers).toEqual([2]);
   });
 
+  it('parses Common-format requests without referrer or user-agent', () => {
+    const parsed = parseApacheLog(
+      '10.0.0.1 - bob [01/Jan/2026:00:00:00 +0000] "GET / HTTP/1.0" 304 -',
+    );
+    expect(parsed.entries).toHaveLength(1);
+    expect(parsed.malformedLines).toBe(0);
+    expect(parsed.entries[0]).toMatchObject({ ip: '10.0.0.1', method: 'GET', path: '/', status: 304 });
+  });
+
+  it('normalizes timestamps with a timezone offset to UTC', () => {
+    const parsed = parseApacheLog(
+      '10.0.0.1 - bob [01/Jan/2026:03:00:00 +0300] "GET / HTTP/1.0" 200 -',
+    );
+    expect(parsed.entries[0]?.timestamp.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+  });
+
   it('handles empty logs and rejects malformed or impossible timestamps', () => {
     expect(parseApacheLog(' \n\n').entries).toEqual([]);
     expect(parseApacheLog(' \n\n').malformedLines).toBe(0);
@@ -65,6 +81,16 @@ describe('Apache log detection rules', () => {
     expect(analyzeLog([0, 10, 20, 30].map((second) => line(second)).join('\n'), 'ev-1')
       .some((finding) => finding.ruleId === 'LOG-001')).toBe(false);
     expect(analyzeLog([0, 16, 32, 48, 64].map((second) => line(second)).join('\n'), 'ev-1')
+      .some((finding) => finding.ruleId === 'LOG-001')).toBe(false);
+  });
+
+  it('counts failed login attempts independently for each source IP', () => {
+    const requests = Array.from({ length: 5 }, (_, ipIndex) =>
+      Array.from({ length: 4 }, (_, attempt) =>
+        line(attempt * 10, 401, `192.0.2.${ipIndex + 1}`, '/login'),
+      ),
+    ).flat().join('\n');
+    expect(analyzeLog(requests, 'ev-login-multiple-ips')
       .some((finding) => finding.ruleId === 'LOG-001')).toBe(false);
   });
 
@@ -151,6 +177,37 @@ describe('Apache log detection rules', () => {
     const statuses = [501, 504, 500, 502, 503, 200, 200, 200, 200, 200];
     const requests = statuses.map((status, index) => line(index, status, '203.0.113.9', '/status')).join('\n');
     expect(analyzeLog(requests, 'ev-3').some((finding) => finding.ruleId === 'LOG-003')).toBe(false);
+  });
+
+  it('does not flag four 404 responses even when all requests are errors', () => {
+    const requests = Array.from({ length: 4 }, (_, index) =>
+      line(index * 10, 404, '203.0.113.20', '/missing'),
+    ).join('\n');
+    expect(analyzeLog(requests, 'ev-four-404')
+      .some((finding) => finding.ruleId === 'LOG-003')).toBe(false);
+  });
+
+  it('does not flag a successful-login chain after only two failed attempts', () => {
+    const requests = [
+      line(0, 401, '203.0.113.21', '/login'),
+      line(30, 401, '203.0.113.21', '/login'),
+      line(60, 302, '203.0.113.21', '/login'),
+      line(70, 200, '203.0.113.21', '/home'),
+    ].join('\n');
+    expect(analyzeLog(requests, 'ev-login-two-failures')
+      .some((finding) => finding.ruleId === 'LOG-004')).toBe(false);
+  });
+
+  it('flags a successful login when the login response is 200', () => {
+    const requests = [
+      line(0, 401, '203.0.113.22', '/login'),
+      line(20, 401, '203.0.113.22', '/login'),
+      line(40, 401, '203.0.113.22', '/login'),
+      line(60, 200, '203.0.113.22', '/login'),
+      line(70, 200, '203.0.113.22', '/home'),
+    ].join('\n');
+    expect(analyzeLog(requests, 'ev-login-200')
+      .some((finding) => finding.ruleId === 'LOG-004')).toBe(true);
   });
 
   it('flags a successful login after at least three recent failed attempts and a later 2xx request', () => {
