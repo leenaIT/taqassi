@@ -134,7 +134,6 @@ export default function Landing() {
             <div className="hero-actions">
               <Link to="/intake" className="land-button">ابدأ التحقيق <span className="arrow" aria-hidden="true">←</span></Link>
             </div>
-            <div className="hero-note">منهج واضح من إضافة الدليل إلى التقرير</div>
           </div>
         </div>
       </section>
@@ -143,14 +142,12 @@ export default function Landing() {
         <div className="land-wrap">
           <div className="section-intro" data-reveal>
             <div><span className="land-kicker">الأدوات في مكان واحد</span><h2 className="land-section-title" id="features-title">ماذا يمكنك أن تفعل في تقصّي؟</h2></div>
-            <p className="land-copy">من تنظيم القضية إلى مراجعة المؤشرات، صُممت الأدوات لتعرض تفاصيل الدليل وسياقه بوضوح.</p>
           </div>
           <div className="features-layout">
             {features.map(([title, description], index) => (
               <article className="feature-item" key={title} data-reveal>
                 <div className="feature-head"><span className="feature-icon">{featureIcons[index]}</span><span className="feature-no">0{index + 1}</span><h3>{title}</h3></div>
                 <p>{description}</p>
-                {index === 1 && <div className="feature-labels" aria-hidden="true"><span>SHA-256</span><span>قبل / بعد</span></div>}
                 {index === 3 && <div className="feature-visual" aria-hidden="true"><i /><i /><i /><i /><i /></div>}
                 {index === 6 && <div className="feature-line" aria-hidden="true" />}
               </article>

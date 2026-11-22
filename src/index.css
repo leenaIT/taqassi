@@ -33,77 +33,6 @@
   font-weight: 900;
   font-display: swap;
 }
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  src: url("../attached_assets/thmanyahserifdisplay-Light_1795276726908.otf") format("opentype");
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  src: url("../attached_assets/thmanyahserifdisplay-Regular_1795276726909.otf") format("opentype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  src: url("../attached_assets/thmanyahserifdisplay-Medium_1795276726909.otf") format("opentype");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  src: url("../attached_assets/thmanyahserifdisplay-Bold_1795276726908.otf") format("opentype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Display";
-  src: url("../attached_assets/thmanyahserifdisplay-Black_1795276726908.otf") format("opentype");
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Text";
-  src: url("../attached_assets/thmanyahseriftext-Light_1795276736721.otf") format("opentype");
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Text";
-  src: url("../attached_assets/thmanyahseriftext-Regular_1795276736722.otf") format("opentype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Text";
-  src: url("../attached_assets/thmanyahseriftext-Medium_1795276736721.otf") format("opentype");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Text";
-  src: url("../attached_assets/thmanyahseriftext-Bold_1795276736720.otf") format("opentype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Thmanyah Serif Text";
-  src: url("../attached_assets/thmanyahseriftext-Black_1795276736717.otf") format("opentype");
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-}
-
 :root {
   color-scheme: light;
   font-family: "Thmanyah Sans", Tahoma, system-ui, sans-serif;
@@ -125,10 +54,10 @@
   --gold: #c8a876;
   --sand: #c2a68c;
   --beige: #e4d4bf;
-  --mono: ui-monospace, Consolas, monospace;
   --font-sans: "Thmanyah Sans", Tahoma, system-ui, sans-serif;
-  --font-serif-display: "Thmanyah Serif Display", "Thmanyah Sans", serif;
-  --font-serif-text: "Thmanyah Serif Text", "Thmanyah Sans", serif;
+  --mono: var(--font-sans);
+  --font-serif-display: var(--font-sans);
+  --font-serif-text: var(--font-sans);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -601,8 +530,6 @@ small { color: var(--muted); font-size: .82em; }
 }
 .landing-page .hero-text > p { max-width: 49ch; margin-top: 22px; color: #70685d; font-size: 16px; line-height: 2.05; }
 .landing-page .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 11px; margin-top: 31px; }
-.landing-page .hero-note { display: flex; align-items: center; gap: 9px; margin-top: 34px; color: #7d7466; font-size: 12px; }
-.landing-page .hero-note::before { content: ""; width: 7px; height: 7px; border: 1px solid var(--taq-gold); border-radius: 50%; }
 .landing-page .section-intro { display: flex; justify-content: space-between; align-items: end; gap: 36px; margin-bottom: 53px; }
 .landing-page .section-intro > p { max-width: 39ch; }
 .landing-page .features-section { background: var(--taq-paper); border-block: 1px solid #e8e0d4; }
