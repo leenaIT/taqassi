@@ -78,7 +78,6 @@ export default function Landing() {
               <Link to="/intake" className="land-button">ابدأ التحقيق <span className="arrow" aria-hidden="true">←</span></Link>
               <DemoButton label="جرّب الآن" className="land-button secondary" />
             </div>
-            <p className="hero-demo-note">تجربة بملفات تدريبية؛ تُضاف الأدلة دون تشغيل أي تحليل تلقائيًا.</p>
           </div>
           <aside className="hero-flow" data-reveal aria-label="معاينة ثابتة لتقرير قضية">
             <h2 className="hero-flow-heading">
