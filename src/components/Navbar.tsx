@@ -39,7 +39,6 @@ export default function Navbar() {
           <a className="landing-nav-link" {...sectionLink('home')}>الرئيسية</a>
           <a className="landing-nav-link" {...sectionLink('features')}>المميزات</a>
           <a className="landing-nav-link" {...sectionLink('how-it-works')}>كيف يعمل</a>
-          <a className="landing-nav-link" {...sectionLink('privacy')}>الخصوصية</a>
           <Link to="/intake" className="nav-cta" onClick={() => setMenuOpen(false)}>ابدأ التحقيق</Link>
         </div>
       </> : <div className="nav-links">

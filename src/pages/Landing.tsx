@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
@@ -20,8 +20,6 @@ const steps = [
   ['أصدر التقرير', 'اجمع معلومات القضية والأدلة والتحليلات المكتملة في تقرير واحد.'],
 ];
 
-const previewLabels = ['فحص الأدلة', 'تحليل النتائج', 'تقرير التحقيق'];
-
 const featureIcons = [
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5h6l2 2h9v9.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /><path d="M3.5 8.5h17" /></svg>,
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h8l4 4v13H6z" /><path d="M14 3.5v4h4M9 12h6M9 15.5h6" /></svg>,
@@ -33,54 +31,7 @@ const featureIcons = [
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h8l4 4v13H6z" /><path d="M14 3.5v4h4M9 12h6M9 15.5h6" /><path d="M9 18h3" /></svg>,
 ];
 
-function PreviewContent({ selected }: { selected: number }) {
-  if (selected === 1) {
-    return <>
-      <div className="preview-frame-head"><span>مؤشرات الملف</span><span>web-attack-scenario.log</span></div>
-      <div className="preview-record">
-        <strong>دخول ناجح بعد محاولات فاشلة <span className="mini-tag">مرتفع</span></strong>
-        <p>بعد 5 محاولات فاشلة على /login، رُصد دخول 302 ثم طلب GET /account أعاد 200.</p>
-        <div className="preview-lines">
-          <div>203.0.113.45 POST /login <span className="hit">401</span></div>
-          <div>203.0.113.45 POST /login <span className="hit">302</span></div>
-          <div>203.0.113.45 GET /account <span className="hit">200</span></div>
-        </div>
-      </div>
-      <div className="preview-stamp"><span>LOG-004</span><span>مرتفع</span><span>سطر 12</span></div>
-    </>;
-  }
-
-  if (selected === 2) {
-    return <>
-      <div className="preview-frame-head"><span>تقرير فحص الأدلة الرقمية</span><span>TAQASSI / PDF</span></div>
-      <div className="preview-record">
-        <strong>ملخص القضية <span className="mini-tag">بيانات تدريبية</span></strong>
-        <p>المؤشرات والمصادر والتوصيات تُحسب من التحليلات المكتملة.</p>
-        <div className="preview-stamp"><span>معلومات الأدلة</span><span>الملاحظات الأمنية</span><span>التوصيات</span></div>
-      </div>
-      <div className="preview-lines">SHA-256 · بصمات الدليل<br />التقرير يجمع ما توفر فعليًا من أدلة ونتائج وحدود التحليل.</div>
-    </>;
-  }
-
-  return <>
-    <div className="preview-frame-head"><span>الأدلة المضافة</span><span>CASE / DEMO</span></div>
-    <div className="preview-record">
-      <strong>ملفات القضية <span className="mini-tag">جاهزة للتحليل</span></strong>
-      <p><bdi dir="ltr">evidence-photo-exif.png</bdi> · <bdi dir="ltr">web-attack-scenario.log</bdi> · <bdi dir="ltr">vulnerable-project-sample.zip</bdi></p>
-      <div className="preview-lines">
-          <div><span className="hit">203.0.113.45</span> POST /login 401</div>
-          <div><span className="hit">203.0.113.45</span> POST /login 401</div>
-          <div>203.0.113.45 GET /.env 404</div>
-      </div>
-    </div>
-    <div className="preview-stamp"><span>بصمة SHA-256</span><span>لا تحليل تلقائي</span><span>بيانات اصطناعية</span></div>
-  </>;
-}
-
 export default function Landing() {
-  const [selectedPreview, setSelectedPreview] = useState(0);
-  const previewTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
   useEffect(() => {
     const elements = document.querySelectorAll<HTMLElement>('.landing-page [data-reveal]');
     if (!('IntersectionObserver' in window)) {
@@ -98,15 +49,6 @@ export default function Landing() {
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, []);
-
-  function moveTab(event: KeyboardEvent<HTMLButtonElement>, current: number) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? previewLabels.length - 1
-      : (current + (event.key === 'ArrowLeft' ? 1 : -1) + previewLabels.length) % previewLabels.length;
-    setSelectedPreview(next);
-    previewTabRefs.current[next]?.focus();
-  }
 
   function scrollToSection(id: string) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -171,49 +113,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="land-section privacy-section" id="privacy" aria-labelledby="privacy-title">
-        <div className="land-wrap privacy-grid">
-          <div data-reveal>
-            <span className="land-kicker">تعامل مدروس مع البيانات</span>
-            <h2 className="land-section-title" id="privacy-title">خصوصية الملفات</h2>
-            <p className="land-copy">نهتم بخصوصية الملفات أثناء التحليل. تُنفّذ بعض العمليات، مثل حساب البصمة الرقمية واستخراج بيانات الصور، داخل المتصفح، بينما تتطلب بعض أدوات الفحص معالجة على الخادم.</p>
-          </div>
-          <div className="privacy-aside" data-reveal>
-            <strong>تختلف طريقة معالجة الملفات بحسب الأداة المستخدمة.</strong>
-            <p>تعرّف على مسار الأداة قبل إضافة الأدلة، وراجع النتائج وحدود التحليل ضمن سياق القضية.</p>
-            <div className="privacy-detail"><span aria-hidden="true" /> وضوح في المعالجة، دون ادعاء أن كل العمليات محلية</div>
-          </div>
-        </div>
-      </section>
-
-      <section className="land-section preview-section" id="platform-preview" aria-labelledby="preview-title">
-        <div className="land-wrap">
-          <div className="section-intro" data-reveal>
-            <div><span className="land-kicker">داخل مساحة التحقيق</span><h2 className="land-section-title" id="preview-title">واجهة تضع الدليل أولًا</h2></div>
-            <p className="land-copy">استكشف لمحة من الأدوات والنتائج والتقرير، بمثال تدريبي اصطناعي واضح.</p>
-          </div>
-          <div className="preview-tabs" role="tablist" aria-label="معاينات المنصة" dir="rtl">
-            {previewLabels.map((label, index) => (
-              <button key={label} ref={(element) => { previewTabRefs.current[index] = element; }} type="button" role="tab"
-                id={`preview-tab-${index}`} aria-controls="preview-panel" aria-selected={selectedPreview === index}
-                tabIndex={selectedPreview === index ? 0 : -1} className="preview-tab"
-                onClick={() => setSelectedPreview(index)} onKeyDown={(event) => moveTab(event, index)}>{label}</button>
-            ))}
-          </div>
-          <div className="preview-stage" role="tabpanel" id="preview-panel" aria-labelledby={`preview-tab-${selectedPreview}`} data-reveal>
-            <div className="preview-description">
-              <span className="mono">0{selectedPreview + 1} / 03</span>
-              <h3>{previewLabels[selectedPreview]}</h3>
-              <p>{selectedPreview === 0 ? 'عرض الملفات المضافة وبياناتها الأساسية، مع توثيق بصمات SHA-256.' : selectedPreview === 1 ? 'مؤشرات مستخرجة من السجل التدريبي للمراجعة، مع الأسطر المرتبطة بها.' : 'تجميع معلومات القضية والأدلة والملاحظات والتوصيات في تقرير قابل للحفظ PDF.'}</p>
-            </div>
-            <div className="preview-frame" aria-label="محتوى توضيحي اصطناعي">
-              <PreviewContent selected={selectedPreview} />
-            </div>
-          </div>
-          <p className="land-copy" style={{ fontSize: '11px', marginTop: '12px' }}>المحتوى المعروض للتوضيح فقط: بيانات تدريبية اصطناعية وليست أدلة حقيقية.</p>
-        </div>
-      </section>
-
       <section className="cta-section" aria-labelledby="cta-title">
         <div className="land-wrap" data-reveal>
           <span className="land-kicker">ابدأ من الدليل</span>
@@ -233,8 +132,6 @@ export default function Landing() {
             <a {...footerSectionLink('home')}>الرئيسية</a>
             <a {...footerSectionLink('features')}>المميزات</a>
             <a {...footerSectionLink('how-it-works')}>كيف يعمل</a>
-            <a {...footerSectionLink('privacy')}>الخصوصية</a>
-            <a {...footerSectionLink('platform-preview')}>معاينة المنصة</a>
           </nav>
         </div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} تقصّي</span><span>للمراجعة والتحليل الأولي، لا لإثبات وقوع اختراق.</span></div>
