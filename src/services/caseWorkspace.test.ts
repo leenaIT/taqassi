@@ -3,6 +3,22 @@ import { registerCase, runEvidenceAnalysis } from './caseWorkspace';
 import { createDemoFiles } from './demo';
 
 describe('case workspace', () => {
+  it('registers a single file without case metadata or case actions', async () => {
+    const result = await registerCase({
+      caseReference: '',
+      files: [new File(['print(1)'], 'sample.py', { type: 'text/plain' })],
+      isSingleFile: true,
+    });
+
+    expect(result.isSingleFile).toBe(true);
+    expect(result.caseReference).toBe('');
+    expect(result.caseName).toBe('');
+    expect(result.analystName).toBeUndefined();
+    expect(result.caseDescription).toBeUndefined();
+    expect(result.actions).toEqual([]);
+    expect(result.analysisRuns).toEqual([]);
+  });
+
   it('registers evidence without running analyzers, then analyzes only the selected evidence', async () => {
     const result = await registerCase({
       caseName: 'قضية اختبار',

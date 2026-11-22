@@ -12,6 +12,7 @@ import {
 import { metadataLabel } from '../utils/metadataLabels';
 import { buildReportSummary } from '../utils/reportSummary';
 import type { CaseAnalysisKind, CaseAnalysisRun, CaseResult, Evidence, Finding, HashSnapshot } from '../types/analysis';
+import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 function formatNumber(value: number): string {
   return value.toLocaleString('en-US');
@@ -260,7 +261,11 @@ function CaseActionsSection({ actions }: { actions: CaseResult['actions'] }) {
   );
 }
 
-export default function Report({ embedded = false, evidenceId }: { embedded?: boolean; evidenceId?: string }) {
+export default function Report({ embedded = false, evidenceId, analysisEvidenceIds }: {
+  embedded?: boolean;
+  evidenceId?: string;
+  analysisEvidenceIds?: string[];
+}) {
   const { caseResult, setAnalystNotes, setCaseResult } = useCase();
   const [generatedAt] = useState(() => new Date().toISOString());
   if (!caseResult) return <Navigate to="/intake" replace />;
@@ -272,7 +277,22 @@ export default function Report({ embedded = false, evidenceId }: { embedded?: bo
     analysisRuns: (originalCase.analysisRuns ?? []).filter((run) => run.evidenceId === evidenceId),
     codeSecurityScans: (originalCase.codeSecurityScans ?? []).filter((scan) => scan.evidenceId === evidenceId),
     actions: (originalCase.actions ?? []).filter((action) => action.evidenceId === evidenceId),
+  } : analysisEvidenceIds ? {
+    ...originalCase,
+    evidence: originalCase.evidence.filter((item) => analysisEvidenceIds.includes(item.id)),
+    findings: originalCase.findings.filter((finding) => analysisEvidenceIds.includes(finding.evidenceId)),
+    analysisRuns: (originalCase.analysisRuns ?? []).filter((run) => analysisEvidenceIds.includes(run.evidenceId)),
+    codeSecurityScans: (originalCase.codeSecurityScans ?? []).filter((scan) => analysisEvidenceIds.includes(scan.evidenceId)),
+    actions: (originalCase.actions ?? []).filter((action) => action.evidenceId && analysisEvidenceIds.includes(action.evidenceId)),
   } : caseResult;
+  const isFileReport = Boolean(evidenceId || result.isSingleFile);
+  const reportScope = evidenceId
+    ? 'ملف محدد فقط'
+    : result.isSingleFile
+      ? 'تحليل ملف منفرد'
+      : analysisEvidenceIds
+        ? 'القضية — الأدلة التي شُغّل تحليلها'
+        : 'القضية كاملة';
 
   const summary = buildReportSummary(result);
   const localFindingCount = result.findings.length;
@@ -313,12 +333,12 @@ export default function Report({ embedded = false, evidenceId }: { embedded?: bo
   return (
     <div className={`page-shell report-page${embedded ? ' report-embedded' : ''}`}>
       <header className="page-heading report-toolbar no-print">
-        <h1>معاينة التقرير</h1>
+        <h1>معاينة تقرير {isFileReport ? 'الملف' : 'القضية'}</h1>
         <button type="button" className="button button-primary" onClick={printReport}>
           حفظ التقرير PDF <span aria-hidden="true">↗</span>
         </button>
       </header>
-      <details className="disclosure report-notes no-print">
+      {!isFileReport && <details className="disclosure report-notes no-print">
         <summary>ملاحظات المحلل <small>اختياري</small></summary>
         <div className="disclosure-body">
           <label className="field">
@@ -332,25 +352,29 @@ export default function Report({ embedded = false, evidenceId }: { embedded?: bo
             />
           </label>
         </div>
-      </details>
+      </details>}
 
       <article className="report-document" aria-labelledby="report-title">
         <header className="report-header">
           <div>
-            <span className="report-brand">تقصّي <bdi lang="en">TAQASSI</bdi></span>
-            <h2 id="report-title">تقرير فحص الأدلة الرقمية</h2>
+            <img className="report-logo" src={taqassiLogo} alt="تقصّي، TAQASSI" />
+            <h2 id="report-title">{isFileReport ? 'تقرير تحليل ملف رقمي' : 'تقرير فحص الأدلة الرقمية'}</h2>
           </div>
           <dl className="report-header-meta">
-            <div><dt>القضية</dt><dd><bdi>{result.caseName || result.caseReference}</bdi></dd></div>
-            <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
-            <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
+            {!isFileReport && <>
+              <div><dt>القضية</dt><dd><bdi>{result.caseName || result.caseReference}</bdi></dd></div>
+              <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
+              <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
+            </>}
+            <div><dt>نطاق التقرير</dt><dd>{reportScope}</dd></div>
+            {isFileReport && result.evidence[0] && <div><dt>الملف</dt><dd><bdi>{result.evidence[0].filename}</bdi></dd></div>}
             <div>
               <dt>تاريخ الإنشاء</dt>
               <dd><time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd>
             </div>
           </dl>
         </header>
-        {result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
+        {!isFileReport && result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
         {result.isDemo && <p className="report-demo">بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>}
 
         <section className="report-section" aria-labelledby="report-summary-title">
@@ -524,10 +548,10 @@ export default function Report({ embedded = false, evidenceId }: { embedded?: bo
           <HashAppendix evidence={result.evidence} />
           <ExifAppendix evidence={result.evidence} />
           <CaseActionsSection actions={result.actions} />
-          <section className="report-section" aria-labelledby="report-notes-title">
+          {!isFileReport && <section className="report-section" aria-labelledby="report-notes-title">
             <h3 id="report-notes-title">ملاحظات المحلل</h3>
             <p className="notes-content" dir="auto">{result.analystNotes || 'لم تُضف ملاحظات.'}</p>
-          </section>
+          </section>}
         </section>
       </article>
       {!evidenceId && <div className="page-actions no-print">

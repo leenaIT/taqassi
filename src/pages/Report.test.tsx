@@ -268,4 +268,27 @@ describe('digital evidence report', () => {
     expect(html).toContain('مؤشرات بيانات حساسة في الكود');
     expect(html).not.toContain('training-secret-value');
   });
+
+  it('labels and limits a single-file report without case or analyst fields', () => {
+    const result = caseResult();
+    result.isSingleFile = true;
+    result.caseName = undefined;
+    result.caseReference = '';
+    result.analystName = undefined;
+    result.caseDescription = undefined;
+    result.evidence = [result.evidence[0]];
+    result.findings = result.findings.filter((item) => item.evidenceId === 'ev-log');
+    result.analysisRuns = result.analysisRuns?.filter((run) => run.evidenceId === 'ev-log');
+
+    const html = renderReport(result);
+
+    expect(html).toContain('نطاق التقرير');
+    expect(html).toContain('تحليل ملف منفرد');
+    expect(html).toContain('access.log');
+    expect(html).not.toContain('قضية اختبار');
+    expect(html).not.toContain('محلل تجريبي');
+    expect(html).not.toContain('ملاحظة مرتبطة بالقضية.');
+    expect(html).not.toContain('sample.py');
+    expect(html).not.toContain('photo.jpg');
+  });
 });

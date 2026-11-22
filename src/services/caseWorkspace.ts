@@ -105,9 +105,12 @@ export async function registerCase(input: AnalyzeCaseInput): Promise<CaseResult>
     }
   }
 
-  let actions = appendAction([], 'case-created', 'إنشاء القضية وإعداد مساحة العمل.', undefined, createdAt);
-  for (const item of evidence) {
-    actions = appendAction(actions, 'evidence-added', `إضافة الدليل: ${item.filename}`, item.id, createdAt);
+  let actions: CaseAction[] = [];
+  if (!input.isSingleFile) {
+    actions = appendAction(actions, 'case-created', 'إنشاء القضية وإعداد مساحة العمل.', undefined, createdAt);
+    for (const item of evidence) {
+      actions = appendAction(actions, 'evidence-added', `إضافة الدليل: ${item.filename}`, item.id, createdAt);
+    }
   }
 
   return {
@@ -124,6 +127,7 @@ export async function registerCase(input: AnalyzeCaseInput): Promise<CaseResult>
     actions,
     limitations: [...limitations],
     isDemo: input.isDemo,
+    isSingleFile: input.isSingleFile,
   };
 }
 

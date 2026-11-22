@@ -6,6 +6,7 @@ import type {
   SecretFinding,
   ScanToolName,
 } from '../../services/scanApi';
+import taqassiLogo from '../../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 interface ScanReportProps {
   result: ScanApiResponse;
@@ -243,6 +244,7 @@ export default function ComplianceReport({ result, zipName, scannedAt }: ScanRep
     <article className="compliance-report scan-report" dir="rtl" aria-labelledby="compliance-report-title">
       <header className="compliance-report-header scan-report-header">
         <div>
+          <img className="report-logo compliance-report-logo" src={taqassiLogo} alt="تقصّي، TAQASSI" />
           <h2 id="compliance-report-title">فحص أمان الكود</h2>
           <p className="scan-report-description">
             يفحص ملفات <bdi dir="ltr">Python</bdi>، ويكشف <bdi dir="ltr">XSS</bdi> في <bdi dir="ltr">JavaScript</bdi>

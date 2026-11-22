@@ -94,6 +94,46 @@ describe('demo workspace', () => {
     expect(html).not.toContain('demo-file-card');
   });
 
+  it('shows the single-file analysis workspace without case navigation or metadata', () => {
+    const result = demoCase();
+    result.isDemo = false;
+    result.isSingleFile = true;
+    result.caseName = undefined;
+    result.caseReference = '';
+    result.analystName = undefined;
+    result.caseDescription = undefined;
+    result.evidence = [result.evidence[1]];
+    const html = renderResults(result, '/case');
+
+    expect(html).toContain('تحليل ملف منفرد');
+    expect(html).toContain('web-attack-scenario.log');
+    expect(html).toContain('ابدأ التحليل');
+    expect(html).not.toContain('أقسام القضية');
+    expect(html).not.toContain('قضية تدريبية');
+    expect(html).not.toContain('اسم المحلل');
+  });
+
+  it('opens the single-file report route with an explicit file scope', () => {
+    const result = demoCase();
+    result.isDemo = false;
+    result.isSingleFile = true;
+    result.evidence = [result.evidence[1]];
+    result.analysisRuns = [{
+      id: 'log-run',
+      evidenceId: 'ev-2',
+      kind: 'apache-log',
+      status: 'completed',
+      startedAt: '2026-11-22T10:00:00.000Z',
+      completedAt: '2026-11-22T10:00:01.000Z',
+    }];
+    const html = renderResults(result, '/case?section=report');
+
+    expect(html).toContain('نطاق التقرير');
+    expect(html).toContain('تحليل ملف منفرد');
+    expect(html).toContain('web-attack-scenario.log');
+    expect(html).not.toContain('قضية تدريبية');
+  });
+
   it('keeps the selected demo result isolated and hides verification before analysis', () => {
     const html = renderResults(demoCase(), '/case?evidenceId=ev-2&demoView=report');
 
@@ -164,5 +204,28 @@ describe('demo workspace', () => {
     expect(html).not.toContain('evidence-photo-exif.png');
     expect(html).not.toContain('مؤشر من دليل آخر');
     expect(html).not.toContain('vulnerable-project-sample.zip');
+  });
+
+  it('offers a case report only after manual analyses and scopes it to analyzed demo files', () => {
+    const result = demoCase();
+    result.analysisRuns = [{
+      id: 'log-run',
+      evidenceId: 'ev-2',
+      kind: 'apache-log',
+      status: 'completed',
+      startedAt: '2026-11-22T10:00:00.000Z',
+      completedAt: '2026-11-22T10:00:01.000Z',
+      summary: 'اكتمل تحليل السجل.',
+    }];
+
+    const pickerHtml = renderResults(result, '/case');
+    const reportHtml = renderResults(result, '/case?demoView=case-report');
+
+    expect(pickerHtml).toContain('تقرير القضية');
+    expect(reportHtml).toContain('نطاق التقرير');
+    expect(reportHtml).toContain('القضية — الأدلة التي شُغّل تحليلها');
+    expect(reportHtml).toContain('web-attack-scenario.log');
+    expect(reportHtml).not.toContain('evidence-photo-exif.png');
+    expect(reportHtml).not.toContain('vulnerable-project-sample.zip');
   });
 });

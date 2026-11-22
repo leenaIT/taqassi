@@ -6,9 +6,10 @@ interface Props {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
+  maxFiles?: number;
 }
 
-export default function FileUploader({ files, onChange, disabled = false }: Props) {
+export default function FileUploader({ files, onChange, disabled = false, maxFiles = MAX_FILES }: Props) {
   const [selectionNotice, setSelectionNotice] = useState('');
   const rejected = files.filter((file) => file.size > MAX_FILE_SIZE);
   const extensions = files.filter((file) => {
@@ -20,18 +21,18 @@ export default function FileUploader({ files, onChange, disabled = false }: Prop
     if (disabled || !selected?.length) return;
     const incoming = Array.from(selected ?? []);
     const combined = [...files, ...incoming];
-    if (combined.length > MAX_FILES) {
-      setSelectionNotice(`الحد الأقصى 3 ملفات؛ لم تتم إضافة ${combined.length - MAX_FILES} ملف.`);
+    if (combined.length > maxFiles) {
+      setSelectionNotice(`الحد الأقصى ${maxFiles} ${maxFiles === 1 ? 'ملف' : 'ملفات'}؛ لم تتم إضافة ${combined.length - maxFiles} ملف.`);
     } else {
       setSelectionNotice('');
     }
-    onChange(combined.slice(0, MAX_FILES));
+    onChange(combined.slice(0, maxFiles));
   }
 
   return (
     <div className="upload-area">
       <label className="upload-dropzone"
-        data-full={files.length >= MAX_FILES || undefined}
+        data-full={files.length >= maxFiles || undefined}
         onDragOver={(event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect = disabled || files.length >= MAX_FILES ? 'none' : 'copy';
@@ -42,13 +43,13 @@ export default function FileUploader({ files, onChange, disabled = false }: Prop
         }}
       >
         <span className="upload-icon" aria-hidden="true">＋</span>
-        <strong>{files.length >= MAX_FILES ? 'أُضيف الحد الأقصى من الملفات' : 'اسحب الملفات هنا أو اخترها'}</strong>
-        <span>حتى 3 ملفات، بحد أقصى 50 MB لكل ملف</span>
+        <strong>{files.length >= maxFiles ? 'أُضيف الحد الأقصى من الملفات' : 'اسحب الملفات هنا أو اخترها'}</strong>
+        <span>{maxFiles === 1 ? 'ملف واحد، بحد أقصى 50 MB' : `حتى ${maxFiles} ملفات، بحد أقصى 50 MB لكل ملف`}</span>
         <input
           type="file"
-          multiple
+          multiple={maxFiles > 1}
           aria-label="اختر ملفات الأدلة"
-          disabled={disabled || files.length >= MAX_FILES}
+          disabled={disabled || files.length >= maxFiles}
           accept={ACCEPTED_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
           onChange={(event) => {
             addFiles(event.target.files);

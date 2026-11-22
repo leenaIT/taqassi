@@ -3,17 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { useCase } from '../context/CaseContext';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
-function ExistingMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none">
-        <path d="M5 17.5 17.5 5M8 5h9v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="6.5" cy="18" r="1.5" fill="currentColor" />
-      </svg>
-    </span>
-  );
-}
-
 export default function Navbar() {
   const { pathname } = useLocation();
   const { caseResult } = useCase();
@@ -39,9 +28,7 @@ export default function Navbar() {
   return (
     <nav className={`site-nav${isLanding ? ' landing-nav' : ''}`} dir="rtl" aria-label="التنقل الرئيسي">
       <Link to="/" className="brand-link" aria-label="تقصّي — الصفحة الرئيسية">
-        {isLanding
-          ? <img className="landing-nav-logo" src={taqassiLogo} alt="تقصّي، TAQASSI" />
-          : <><ExistingMark /><span className="brand-name">تقصّي</span><span className="brand-latin" lang="en">TAQASSI</span></>}
+        <img className={isLanding ? 'landing-nav-logo' : 'brand-logo'} src={taqassiLogo} alt="تقصّي، TAQASSI" />
       </Link>
       {isLanding ? <>
         <button type="button" className="mobile-toggle" aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
@@ -57,7 +44,7 @@ export default function Navbar() {
         </div>
       </> : <div className="nav-links">
         <Link to="/" className="nav-link">الرئيسية</Link>
-        {caseResult && <Link to="/case?section=overview" className="nav-link">القضية الحالية</Link>}
+        {caseResult && <Link to={caseResult.isSingleFile ? '/case' : '/case?section=overview'} className="nav-link">{caseResult.isSingleFile ? 'الملف الحالي' : 'القضية الحالية'}</Link>}
         <Link to="/compliance" className="nav-link">أمان الكود</Link>
       </div>}
     </nav>

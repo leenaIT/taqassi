@@ -25,6 +25,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/intake" element={<Intake />} />
+          <Route path="/intake/file" element={<Intake />} />
+          <Route path="/intake/case" element={<Intake />} />
           <Route path="/case" element={<Results />} />
           <Route path="/results" element={<Results initialSection="findings" />} />
           <Route path="/report" element={<Results initialSection="report" />} />

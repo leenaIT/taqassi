@@ -125,6 +125,7 @@ export interface CaseResult {
   actions?: CaseAction[];
   limitations: string[];
   isDemo?: boolean;
+  isSingleFile?: boolean;
 }
 
 export interface AnalyzeCaseInput {
@@ -135,5 +136,6 @@ export interface AnalyzeCaseInput {
   files: File[];
   expectedHashes?: Record<string, string>; // evidence id → SHA-256
   isDemo?: boolean;
+  isSingleFile?: boolean;
   onStage?: (stage: AnalysisStage) => void | Promise<void>;
 }

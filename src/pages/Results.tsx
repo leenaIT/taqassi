@@ -205,10 +205,11 @@ const demoDescriptions: Record<string, string> = {
   'vulnerable-project-sample.zip': 'مشروع كود فيه ثغرات',
 };
 
-function DemoFilePicker({ caseResult, busy, onAnalyze }: {
+function DemoFilePicker({ caseResult, busy, onAnalyze, onCaseReport }: {
   caseResult: CaseResult;
   busy: boolean;
   onAnalyze: (evidenceId: string) => void;
+  onCaseReport: () => void;
 }) {
   const demoFiles = caseResult.evidence.filter((item) => item.filename in demoDescriptions);
   return (
@@ -236,6 +237,14 @@ function DemoFilePicker({ caseResult, busy, onAnalyze }: {
           </article>
         ))}
       </div>
+      {(caseResult.analysisRuns ?? []).length > 0 && (
+        <div className="demo-case-report-action">
+          <p>يمكنك جمع نتائج التحليلات التي شغّلتها فقط في تقرير القضية.</p>
+          <button type="button" className="button button-secondary" onClick={onCaseReport}>
+            تقرير القضية
+          </button>
+        </div>
+      )}
     </main>
   );
 }
@@ -335,6 +344,67 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
   );
 }
 
+function SingleFileWorkspace({ caseResult, evidence, busy, stage, error, onAnalyze }: {
+  caseResult: CaseResult;
+  evidence: Evidence;
+  busy: boolean;
+  stage: AnalysisStage | null;
+  error: string;
+  onAnalyze: () => void;
+}) {
+  const attempted = (caseResult.analysisRuns ?? []).some((run) => run.evidenceId === evidence.id);
+  const findings = caseResult.findings.filter((finding) => finding.evidenceId === evidence.id);
+  const scan = caseResult.codeSecurityScans?.find((item) => item.evidenceId === evidence.id);
+  const label = analysisLabel(evidence);
+
+  return (
+    <main className="case-workspace single-file-workspace" dir="rtl">
+      <header className="workspace-header">
+        <div className="workspace-header-main">
+          <p className="eyebrow">تحليل ملف منفرد</p>
+          <h1><bdi dir="ltr">{evidence.filename}</bdi></h1>
+          <p>مساحة مؤقتة في الذاكرة؛ لم تُنشأ قضية ولم تُحفظ البيانات بعد إغلاق الجلسة.</p>
+        </div>
+      </header>
+      <section className="workspace-panel">
+        <EvidenceCard evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)} />
+        <div className="single-file-analysis panel">
+          <div>
+            <p className="eyebrow">تشغيل يدوي</p>
+            <h2>{label ?? 'التوثيق فقط'}</h2>
+            <p className="muted">لن يبدأ الفحص إلا عند اختيارك الزر أدناه.</p>
+          </div>
+          <button type="button" className="button button-primary" disabled={!label || busy} onClick={onAnalyze}>
+            {busy ? 'جارٍ التحليل…' : attempted ? 'إعادة التحليل' : 'ابدأ التحليل'}
+          </button>
+          {busy && stage && <ProcessingProgress stage={stage} />}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {!busy && evidence.analysisStatus && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
+        </div>
+        {attempted && <>
+          {findings.length
+            ? <section className="findings-section" aria-labelledby="single-file-findings">
+              <h2 id="single-file-findings">نتائج هذا الملف</h2>
+              <div className="findings-list">{findings.map((finding) => <FindingCard key={finding.id} finding={finding} />)}</div>
+            </section>
+            : evidence.kind !== 'image' && evidence.kind !== 'code' && <section className="demo-result-section"><h3>نتائج هذا الملف</h3><p>لم تُسجّل مؤشرات في هذا التحليل.</p></section>}
+          {evidence.kind === 'code' && <section className="case-code-results">
+            <h3>فحص أمان الكود</h3>
+            {scan?.result
+              ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
+              : <p className={scan?.status === 'failed' ? 'form-error' : 'muted'}>{scan?.error || 'لم تُسجّل نتيجة فحص أمان الكود.'}</p>}
+          </section>}
+        </>}
+        {!attempted && !label && <p className="empty-state">لا يتوفر تحليل آلي لهذا النوع؛ يمكنك مراجعة بيانات الملف وإصدار تقرير توثيقي.</p>}
+        <div className="workspace-next-actions">
+          <Link to="/case?section=report" className="button button-secondary">عرض تقرير هذا الملف</Link>
+          <Link to="/intake/file" className="text-button">تحليل ملف آخر</Link>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 export default function Results({ initialSection }: { initialSection?: WorkspaceSection } = {}) {
   const { caseResult, setCaseResult } = useCase();
   const location = useLocation();
@@ -377,13 +447,48 @@ export default function Results({ initialSection }: { initialSection?: Workspace
     }
   }
 
+  if (caseResult.isSingleFile) {
+    const evidence = caseResult.evidence[0];
+    if (!evidence) return <Navigate to="/intake/file" replace />;
+    if (section === 'report') {
+      return (
+        <main className="case-workspace single-file-workspace" dir="rtl">
+          <div className="demo-report-actions">
+            <button type="button" className="text-button" onClick={() => navigate('/case')}>رجوع إلى نتيجة الملف</button>
+          </div>
+          <Report embedded />
+        </main>
+      );
+    }
+    return <SingleFileWorkspace
+      caseResult={caseResult}
+      evidence={evidence}
+      busy={busyEvidenceId === evidence.id}
+      stage={stage}
+      error={busyEvidenceId === evidence.id ? '' : analysisError}
+      onAnalyze={() => { void handleAnalysis(evidence.id); }}
+    />;
+  }
+
   if (caseResult.isDemo) {
     const params = new URLSearchParams(location.search);
     const selectedId = params.get('evidenceId');
     const selectedEvidence = caseResult.evidence.find((item) => item.id === selectedId);
+    const ranEvidenceIds = [...new Set((caseResult.analysisRuns ?? []).map((run) => run.evidenceId))];
     const selectedHasAttempted = selectedEvidence
       && (caseResult.analysisRuns ?? []).some((run) => run.evidenceId === selectedEvidence.id);
     const showReport = params.get('demoView') === 'report' && Boolean(selectedHasAttempted);
+    const showCaseReport = params.get('demoView') === 'case-report' && ranEvidenceIds.length > 0;
+    if (showCaseReport) {
+      return (
+        <main className="demo-workspace demo-report-workspace" dir="rtl">
+          <div className="demo-report-actions">
+            <button type="button" className="text-button" onClick={() => navigate('/case')}>رجوع للملفات</button>
+          </div>
+          <Report embedded analysisEvidenceIds={ranEvidenceIds} />
+        </main>
+      );
+    }
     if (showReport && selectedEvidence) {
       return (
         <main className="demo-workspace demo-report-workspace" dir="rtl">
@@ -411,7 +516,7 @@ export default function Results({ initialSection }: { initialSection?: Workspace
         />
       );
     }
-    return <DemoFilePicker caseResult={caseResult} busy={Boolean(busyEvidenceId)} onAnalyze={(evidenceId) => {
+    return <DemoFilePicker caseResult={caseResult} busy={Boolean(busyEvidenceId)} onCaseReport={() => navigate('/case?demoView=case-report')} onAnalyze={(evidenceId) => {
       navigate(`/case?evidenceId=${evidenceId}`);
       void handleAnalysis(evidenceId);
     }} />;
