@@ -80,14 +80,22 @@ export default function Landing() {
             </div>
             <p className="hero-demo-note">تجربة بملفات تدريبية؛ تُضاف الأدلة دون تشغيل أي تحليل تلقائيًا.</p>
           </div>
-          <aside className="hero-flow" data-reveal aria-label="مسار العمل من الدليل إلى التقرير">
-            <h2 className="hero-flow-heading"><span>من الدليل إلى التقرير</span><bdi dir="ltr">EVIDENCE / REVIEW / REPORT</bdi></h2>
-            <ol className="hero-flow-list">
-              <li><span className="hero-flow-index">01</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h9l5 5v10H5zM14 4.5v5h5M8 14h8M8 17h5" /></svg></span><strong>أدلة منظّمة</strong><small>ملفات، صور، وسجلات</small></li>
-              <li><span className="hero-flow-index">02</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.2-3 7.3-7 10-4-2.7-7-5.8-7-10V6zM9 12h6M12 9v6" /></svg></span><strong>مراجعة يدوية</strong><small>اختر التحليل لكل دليل</small></li>
-              <li><span className="hero-flow-index">03</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6M9 18h3" /></svg></span><strong>تقرير القضية</strong><small>اجمع ما اكتمل من النتائج</small></li>
-            </ol>
-            <div className="hero-flow-foot"><span className="flow-rule" aria-hidden="true" />التحليل يبدأ باختيارك</div>
+          <aside className="hero-flow" data-reveal aria-label="معاينة ثابتة لتقرير قضية">
+            <h2 className="hero-flow-heading">
+              <span>تقرير القضية <bdi className="hero-report-id" dir="ltr">#0142</bdi></span>
+              <bdi className="hero-report-date" dir="ltr">2026-11-02</bdi>
+            </h2>
+            <div className="hero-report-item">
+              <h3><bdi dir="ltr">login.py</bdi></h3>
+              <p className="hero-report-muted hero-report-hash-line" dir="ltr"><bdi>SHA-256</bdi> <bdi className="hero-report-hash">a3f9…c21e</bdi></p>
+              <p className="hero-report-finding"><bdi dir="ltr">Semgrep: SQL Injection</bdi></p>
+              <span className="hero-report-control" dir="ltr">1-6-3-1</span>
+            </div>
+            <div className="hero-report-item">
+              <h3><bdi dir="ltr">evidence_01.jpg</bdi></h3>
+              <p className="hero-report-muted hero-report-hash-line" dir="ltr"><bdi>SHA-256</bdi> <bdi className="hero-report-hash">7b2e…94d0</bdi></p>
+              <p className="hero-report-muted">تاريخ الالتقاط: <bdi dir="ltr">2026-11-02</bdi></p>
+            </div>
           </aside>
         </div>
       </section>
