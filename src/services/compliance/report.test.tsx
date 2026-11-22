@@ -40,6 +40,13 @@ function render(result: ScanApiResponse) {
 }
 
 describe('Arabic code security report', () => {
+  it('uses the singular Arabic label for a finding line', () => {
+    const html = render(response());
+
+    expect(html).toContain('<p class="scan-lines"><strong>السطر:</strong>');
+    expect(html).not.toContain('الأسطر:');
+  });
+
   it('groups mapped findings by control, file, CWE, and matching explanation', () => {
     const controls: Array<readonly [number, string]> = [
       ...[89, 79, 78, 22, 94].map((cwe) => [cwe, '1-6-3-1'] as const),

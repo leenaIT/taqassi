@@ -312,7 +312,7 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {hasAttempted && <>
-        {(evidence.error || (evidence.kind !== 'image' && evidence.analysisStatus)) && (
+        {(evidence.error || (evidence.kind !== 'image' && evidence.kind !== 'code' && evidence.analysisStatus)) && (
           <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>
         )}
         <DemoHashResult evidence={evidence} />

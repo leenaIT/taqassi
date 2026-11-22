@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import ComplianceReport from '../components/compliance/ComplianceReport';
+import CodeSecurityReportSection from '../components/compliance/CodeSecurityReportSection';
 import { useCase } from '../context/CaseContext';
 import {
   evidenceType,
@@ -11,7 +11,12 @@ import {
 } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
 import { buildReportSummary } from '../utils/reportSummary';
-import type { CaseAnalysisKind, CaseAnalysisRun, CaseResult, Evidence, Finding, HashSnapshot } from '../types/analysis';
+import {
+  latestCompletedAnalysisRuns,
+  latestCompletedCodeScans,
+  summarizeCodeSecurity,
+} from '../utils/reportData';
+import type { CaseAnalysisKind, CaseAnalysisRun, CaseCodeScan, CaseResult, Evidence, EvidenceKind, Finding, HashSnapshot } from '../types/analysis';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 function formatNumber(value: number): string {
@@ -58,6 +63,21 @@ function extensionMatchLabel(match: Evidence['extensionMatch']): string {
   return 'غير حاسمة';
 }
 
+const analysisLabels: Record<CaseAnalysisKind, string> = {
+  'image-metadata': 'استخراج بيانات الصورة',
+  'apache-log': 'تحليل سجل Apache',
+  'python-static': 'فحص Python الساكن',
+  'code-security': 'فحص أمان الكود',
+};
+
+const evidenceAnalysisLabels: Record<EvidenceKind, string> = {
+  image: 'استخراج بيانات EXIF',
+  log: 'تحليل سجل Apache',
+  python: 'فحص Python الساكن',
+  code: 'فحص أمان الكود',
+  other: 'لا يتوفر تحليل آلي',
+};
+
 function FindingEvidence({ finding }: { finding: Finding }) {
   const { snippet, sourceIp, count, timeframe } = finding.evidence;
   if (!snippet && !sourceIp && count === undefined && !timeframe) return null;
@@ -74,40 +94,65 @@ function FindingEvidence({ finding }: { finding: Finding }) {
   );
 }
 
-function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
+function EvidenceTable({
+  evidence,
+  latestRuns,
+  latestCodeScans,
+}: {
+  evidence: Evidence[];
+  latestRuns: CaseAnalysisRun[];
+  latestCodeScans: CaseCodeScan[];
+}) {
+  const runsByEvidence = new Map(latestRuns.map((run) => [run.evidenceId, run]));
+  const codeScansByEvidence = new Map(latestCodeScans.map((scan) => [scan.evidenceId, scan]));
+
   return (
-    <div className="report-table-wrap">
-      <table className="report-table report-evidence-table">
-        <thead>
-          <tr>
-            <th scope="col">الملف</th>
-            <th scope="col">النوع</th>
-            <th scope="col">التوقيع</th>
-            <th scope="col">مطابقة الامتداد</th>
-            <th scope="col">الحجم</th>
-            <th scope="col">السلامة</th>
-            <th scope="col">SHA-256 مختصر</th>
-            <th scope="col">حالة التحليل</th>
-          </tr>
-        </thead>
-        <tbody>
-          {evidence.map((item) => {
-            const hash = item.preAnalysisHash?.sha256 ?? item.postAnalysisHash?.sha256;
-            return (
-              <tr key={item.id}>
-                <td><bdi>{item.filename}</bdi></td>
-                <td>{evidenceType(item)}</td>
-                <td>{item.detectedType || 'لا يوجد توقيع مدعوم'}</td>
-                <td>{extensionMatchLabel(item.extensionMatch)}</td>
-                <td><bdi dir="ltr">{formatSize(item.size)}</bdi></td>
-                <td>{integrityLabels[item.integrityStatus].title}</td>
-                <td>{hash ? <code dir="ltr">{hash.slice(0, 12)}</code> : 'غير متاح'}</td>
-                <td>{item.analysisStatus ?? item.error ?? 'غير متاح'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="report-evidence-info-list">
+      {evidence.map((item) => {
+        const hash = item.preAnalysisHash?.sha256 ?? item.postAnalysisHash?.sha256;
+        const latestRun = runsByEvidence.get(item.id);
+        const codeScan = codeScansByEvidence.get(item.id);
+        const latestScanAt = latestRun?.completedAt ?? codeScan?.scannedAt ?? item.analyzedAt;
+        const fileCount = codeScan?.result?.fileCount
+          ?? (item.kind !== 'code' && (latestRun || item.analyzedAt) ? 1 : null);
+        const status = codeScan?.status === 'partial'
+          ? 'جزئي'
+          : codeScan?.status === 'failed' || item.error
+            ? 'فشل'
+            : latestRun || codeScan?.result
+              ? 'مكتمل'
+              : 'لم يبدأ';
+        return (
+          <article className="report-evidence-info-card" key={item.id}>
+            <header>
+              <h4><bdi dir="auto">{item.filename}</bdi></h4>
+              <span>{evidenceType(item)}</span>
+            </header>
+            <dl>
+              <div><dt>نوع التحليل</dt><dd>{latestRun ? analysisLabels[latestRun.kind] : evidenceAnalysisLabels[item.kind]}</dd></div>
+              <div>
+                <dt>آخر فحص</dt>
+                <dd>{latestScanAt
+                  ? <time dateTime={latestScanAt}>{new Date(latestScanAt).toLocaleString('ar-SA-u-nu-latn')}</time>
+                  : 'لم يُجر الفحص'}</dd>
+              </div>
+              <div><dt>عدد الملفات المفحوصة</dt><dd>{fileCount === null ? '—' : formatNumber(fileCount)}</dd></div>
+              <div><dt>سلامة بصمة SHA-256</dt><dd>{integrityLabels[item.integrityStatus].title}</dd></div>
+              <div><dt>التوقيع</dt><dd>{item.detectedType || 'لا يوجد توقيع مدعوم'}</dd></div>
+              <div><dt>مطابقة الامتداد</dt><dd>{extensionMatchLabel(item.extensionMatch)}</dd></div>
+              <div><dt>الحجم</dt><dd><bdi dir="ltr">{formatSize(item.size)}</bdi></dd></div>
+              <div><dt>SHA-256 مختصر</dt><dd>{hash ? <code dir="ltr">{hash.slice(0, 12)}</code> : 'غير متاح'}</dd></div>
+              <div>
+                <dt>حالة التحليل</dt>
+                <dd>
+                  <strong>{status}</strong>
+                  {(item.error || item.analysisStatus) && <small>{item.error ?? item.analysisStatus}</small>}
+                </dd>
+              </div>
+            </dl>
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -116,12 +161,7 @@ function HashAppendix({ evidence }: { evidence: Evidence[] }) {
   return (
     <section className="report-section" aria-labelledby="report-hashes-title">
       <h3 id="report-hashes-title">البصمات الكاملة ومقارنتها</h3>
-      {evidence.length ? evidence.map((item) => {
-        const duration = item.preAnalysisHash && item.postAnalysisHash
-          ? new Date(item.postAnalysisHash.calculatedAt).getTime()
-            - new Date(item.preAnalysisHash.calculatedAt).getTime()
-          : null;
-        return (
+      {evidence.length ? evidence.map((item) => (
           <article className="report-appendix-item" key={item.id}>
             <h4><bdi>{item.filename}</bdi></h4>
             <dl className="report-hash-grid">
@@ -137,12 +177,8 @@ function HashAppendix({ evidence }: { evidence: Evidence[] }) {
                 </div>
               )}
             </dl>
-            {duration !== null && Number.isFinite(duration) && (
-              <p>مدة الفحص بين البصمتين: {formatNumber(duration)} ملّي ثانية</p>
-            )}
           </article>
-        );
-      }) : <p>لا توجد أدلة لعرض بصماتها.</p>}
+      )) : <p>لا توجد أدلة لعرض بصماتها.</p>}
     </section>
   );
 }
@@ -175,52 +211,6 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
           </article>
         );
       })}
-    </section>
-  );
-}
-
-const analysisLabels: Record<CaseAnalysisKind, string> = {
-  'image-metadata': 'استخراج بيانات الصورة',
-  'apache-log': 'تحليل سجل Apache',
-  'python-static': 'فحص Python الساكن',
-  'code-security': 'فحص أمان الكود',
-};
-
-function AnalysisRunsSection({ runs }: { runs: CaseAnalysisRun[] }) {
-  if (!runs.length) return null;
-  return (
-    <section className="report-section" aria-labelledby="report-analysis-title">
-      <h3 id="report-analysis-title">التحليلات المكتملة</h3>
-      <div className="report-analysis-list">
-        {runs.map((run) => (
-          <article key={run.id} className="report-analysis-item">
-            <strong>{analysisLabels[run.kind]}</strong>
-            <span><bdi dir="ltr">{run.evidenceId}</bdi></span>
-            <time dateTime={run.startedAt}>{new Date(run.startedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
-            {run.summary && <p>{run.summary}</p>}
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function CodeSecuritySection({ caseResult }: { caseResult: CaseResult }) {
-  const scans = caseResult.codeSecurityScans ?? [];
-  if (!scans.length) return null;
-  return (
-    <section className="report-section" aria-labelledby="report-code-security-title">
-      <h3 id="report-code-security-title">فحص أمان الكود</h3>
-      {scans.map((scan) => (
-        <article key={scan.evidenceId} className="report-code-scan">
-          {scan.result
-            ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-            : <div className="report-analysis-item">
-              <h4><bdi dir="ltr">{scan.filename}</bdi></h4>
-              <p className={scan.status === 'failed' ? 'report-warning' : ''}>{scan.error || 'لم تُسجّل نتيجة لهذا الفحص.'}</p>
-            </div>}
-        </article>
-      ))}
     </section>
   );
 }
@@ -269,14 +259,22 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
   } : caseResult;
   const isFileReport = Boolean(evidenceId || result.isSingleFile);
   const summary = buildReportSummary(result);
-  const localFindingCount = result.findings.length;
-  const findingCount = localFindingCount;
-  const completedAnalyses = (result.analysisRuns ?? []).filter((run) => run.status === 'completed');
-  const attemptedAnalysis = (result.analysisRuns ?? []).length > 0;
-  const hasCompletedAnalysis = completedAnalyses.length > 0
+  const findingCount = result.findings.length;
+  const latestRuns = latestCompletedAnalysisRuns(result.analysisRuns ?? []);
+  const latestCodeScans = latestCompletedCodeScans(result.codeSecurityScans ?? []);
+  const codeSecuritySummary = summarizeCodeSecurity(latestCodeScans);
+  const totalIndicatorCount = findingCount + codeSecuritySummary.findingCount + codeSecuritySummary.secretCount;
+  const attemptedAnalysis = (result.analysisRuns ?? []).length > 0 || (result.codeSecurityScans ?? []).length > 0;
+  const hasCompletedAnalysis = latestRuns.length > 0
     || result.findings.length > 0
-    || (result.codeSecurityScans ?? []).some((scan) => Boolean(scan.result));
+    || latestCodeScans.length > 0;
   const evidenceById = new Map(result.evidence.map((item) => [item.id, item]));
+  const existingLimitations = [
+    ...summary.limitations.general,
+    ...Object.values(summary.limitations.byEvidenceType).flat(),
+  ].filter((limitation) =>
+    !/توقيعات الملفات المفحوصة/i.test(limitation)
+    && !(limitation.includes('تطابق بصمت') && limitation.includes('SHA-256')));
 
   function printReport() {
     const timestamp = new Date().toISOString();
@@ -328,7 +326,6 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
               <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
               <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
             </>}
-            {isFileReport && result.evidence[0] && <div><dt>الملف</dt><dd><bdi>{result.evidence[0].filename}</bdi></dd></div>}
             <div>
               <dt>تاريخ الإنشاء</dt>
               <dd><time dateTime={generatedAt}>{new Date(generatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd>
@@ -337,7 +334,25 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
         </header>
         {!isFileReport && result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
 
-        <AnalysisRunsSection runs={completedAnalyses} />
+        <section className="report-section" aria-labelledby="report-summary-title">
+          <h3 id="report-summary-title">ملخص التحليل</h3>
+          <dl className="report-summary-grid">
+            <div><dt>مؤشرات فحص أمان الكود</dt><dd>{formatNumber(codeSecuritySummary.findingCount)}</dd></div>
+            <div><dt>ضوابط <bdi dir="ltr">NCA ECC</bdi> المرتبطة</dt><dd>{formatNumber(codeSecuritySummary.controlCount)}</dd></div>
+            <div><dt>أسرار محتملة</dt><dd>{formatNumber(codeSecuritySummary.secretCount)}</dd></div>
+            <div><dt>مؤشرات التحليل المحلي</dt><dd>{formatNumber(findingCount)}</dd></div>
+            <div><dt>إجمالي المؤشرات</dt><dd>{formatNumber(totalIndicatorCount)}</dd></div>
+          </dl>
+        </section>
+
+        <section className="report-section" aria-labelledby="report-evidence-title">
+          <h3 id="report-evidence-title">معلومات الأدلة</h3>
+          {result.evidence.length
+            ? <EvidenceTable evidence={result.evidence} latestRuns={latestRuns} latestCodeScans={latestCodeScans} />
+            : <p>لا توجد أدلة مرفقة بالقضية.</p>}
+        </section>
+
+        <CodeSecurityReportSection summary={codeSecuritySummary} />
 
         {summary.suspiciousSources.length > 0 && (
           <section className="report-section" aria-labelledby="report-sources-title">
@@ -389,9 +404,7 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
           ) : <p>لا توجد أحداث مرتبطة بمصدر مشبوه.</p>}
         </section>}
 
-        <CodeSecuritySection caseResult={result} />
-
-        {hasCompletedAnalysis && <section className="report-section" aria-labelledby="report-findings-title">
+        {hasCompletedAnalysis && (findingCount > 0 || totalIndicatorCount === 0) && <section className="report-section" aria-labelledby="report-findings-title">
           <h3 id="report-findings-title">المؤشرات</h3>
           {findingCount ? (
             <div className="report-table-wrap">
@@ -438,6 +451,10 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
                 </li>
               ))}
             </ul>
+          ) : codeSecuritySummary.findingCount > 0 ? (
+            <p>الإجراء المقترح متاح بجانب كل مؤشر من مؤشرات أمان الكود.</p>
+          ) : codeSecuritySummary.secretCount > 0 ? (
+            <p>راجع مؤشرات الأسرار المحتملة في قسم أمان الكود، دون نشر قيمها.</p>
           ) : <p>لا توجد توصيات مرتبطة بالمؤشرات.</p>}
         </section>}
 
@@ -449,40 +466,25 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
           <Link to="/case?section=analysis" className="button button-secondary">انتقل إلى التحليل</Link>
         </section>}
 
-        <section className="report-section" aria-labelledby="report-evidence-title">
-          <h3 id="report-evidence-title">الأدلة</h3>
-          {result.evidence.length
-            ? <EvidenceTable evidence={result.evidence} />
-            : <p>لا توجد أدلة مرفقة بالقضية.</p>}
-        </section>
-
         <section className="report-section" aria-labelledby="report-limitations-title">
-          <h3 id="report-limitations-title">حدود التحليل</h3>
-          {summary.limitations.general.length > 0 && (
-            <ul className="report-limitations">
-              {summary.limitations.general.map((limitation) => <li key={limitation}>{limitation}</li>)}
-            </ul>
-          )}
-          {([
-            ['log', 'حدود تحليل السجلات'],
-            ['python', 'حدود تحليل Python'],
-            ['image', 'حدود استخراج بيانات الصور'],
-            ['code', 'حدود فحص أمان الكود'],
-            ['other', 'حدود الملفات الأخرى'],
-          ] as const).map(([kind, title]) => {
-            const limitations = summary.limitations.byEvidenceType[kind];
-            return limitations.length ? (
-              <div className="report-limitation-group" key={kind}>
-                <h4>{title}</h4>
-                <ul className="report-limitations">
-                  {limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}
-                </ul>
-              </div>
-            ) : null;
-          })}
-          <p className="report-warning">
-            لا يثبت التقرير وقوع اختراق أو هوية فاعل، ولا يمثل رأيًا قانونيًا أو شهادة امتثال.
-          </p>
+          <h3 id="report-limitations-title">النطاق والقيود والتنويه</h3>
+          <ul className="report-limitations">
+            {existingLimitations.map((limitation) => <li key={limitation}>{limitation}</li>)}
+            {latestCodeScans.length > 0 && <>
+              <li>
+                ترصد قواعد <bdi dir="ltr">Semgrep</bdi> المخصصة أنماطًا محددة فقط:
+                <bdi dir="ltr"> Python</bdi> (تركيب استعلام <bdi dir="ltr">SQL</bdi>، و<bdi dir="ltr">os.system</bdi>،
+                وقراءة مسار <bdi dir="ltr">Pathlib</bdi> مركّب، و<bdi dir="ltr">exec</bdi>، وخوارزميات <bdi dir="ltr">DES/ARC4/ECB</bdi>،
+                ومفاتيح التشفير الثابتة)؛ و<bdi dir="ltr">JavaScript</bdi> (إسناد محتوى إلى <bdi dir="ltr">innerHTML</bdi>).
+              </li>
+              <li>يفحص <bdi dir="ltr">Gitleaks</bdi> أنماطًا قد تشير إلى أسرار؛ تتطلب النتائج تحققًا ولا تُعرض قيمها.</li>
+            </>}
+            {codeSecuritySummary.disclaimers.map((disclaimer) => <li key={disclaimer}>{disclaimer}</li>)}
+            <li>النتائج الآلية مؤشرات تتطلب مراجعة وتحققًا قبل اتخاذ إجراء.</li>
+            <li>تطابق بصمتَي <bdi dir="ltr">SHA-256</bdi> يثبت تطابق البايتات المقاسة فقط.</li>
+            <li>ربط النتائج بضوابط <bdi dir="ltr">NCA ECC</bdi> استرشادي، وليس تقييم امتثال رسميًا.</li>
+            <li>لا يثبت التقرير وقوع اختراق أو هوية فاعل، ولا يمثل رأيًا قانونيًا.</li>
+          </ul>
         </section>
 
         <section className="report-appendix" aria-labelledby="report-appendix-title">

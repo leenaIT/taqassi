@@ -189,6 +189,24 @@ describe('demo workspace', () => {
     expect(html).not.toContain('vulnerable-project-sample.zip');
   });
 
+  it('hides the generic successful code-scan message from the demo result', () => {
+    const result = demoCase();
+    result.evidence[2].analysisStatus = 'اكتمل فحص أمان الكود باستخدام Semgrep وGitleaks.';
+    result.analysisRuns = [{
+      id: 'code-run',
+      evidenceId: 'ev-3',
+      kind: 'code-security',
+      status: 'completed',
+      startedAt: '2026-11-22T10:00:00.000Z',
+      completedAt: '2026-11-22T10:00:01.000Z',
+    }];
+
+    const html = renderResults(result, '/case?evidenceId=ev-3');
+
+    expect(html).not.toContain('اكتمل فحص أمان الكود باستخدام Semgrep وGitleaks.');
+    expect(html).toContain('نتيجة فحص أمان الكود');
+  });
+
   it('filters the demo report to the selected evidence and its findings', () => {
     const result = demoCase();
     result.evidence[1] = {

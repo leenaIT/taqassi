@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaseResult, Evidence, Finding } from '../types/analysis';
+import type { CaseResult, Evidence, Finding, SensitiveCodeFinding } from '../types/analysis';
 import Report from './Report';
 
 const { useCaseMock } = vi.hoisted(() => ({ useCaseMock: vi.fn() }));
@@ -152,12 +152,13 @@ function renderReport(result: CaseResult): string {
 describe('digital evidence report', () => {
   beforeEach(() => useCaseMock.mockReset());
 
-  it('renders ordered indicators, compact evidence, and an appendix without the summary section', () => {
+  it('renders a dynamic summary, evidence details, ordered indicators, and an appendix', () => {
     const html = renderReport(caseResult());
 
     expect(html).toContain('CASE-TEST');
     expect(html).not.toContain('بيانات تدريبية اصطناعية — ليست أدلة حقيقية.');
-    expect(html).not.toContain('report-summary-title');
+    expect(html).toContain('report-summary-title');
+    expect(html).toContain('<dt>مؤشرات التحليل المحلي</dt><dd>3</dd>');
     expect(html).toContain('198.51.100.25');
     expect(html).toContain('سطر الدخول الناجح');
     expect(html).toContain('POST /login HTTP/1.1 302');
@@ -180,7 +181,7 @@ describe('digital evidence report', () => {
     expect(html).toMatch(/و\s+\d+ أخرى/);
     expect(html).toContain('نتيجة المقارنة');
     expect(html).toMatch(/\d{2}:\d{2}:\d{2}\.\d{3}/);
-    expect(html).toContain('مدة الفحص بين البصمتين: 60,000 ملّي ثانية');
+    expect(html).not.toContain('مدة الفحص بين البصمتين');
     expect(html).toContain('قد تتضمن البيانات موقعًا دقيقًا');
     expect(html).toContain('ملاحظة مرتبطة بالقضية.');
     expect(html).toContain('لا يثبت التقرير وقوع اختراق أو هوية فاعل');
@@ -220,8 +221,14 @@ describe('digital evidence report', () => {
     expect(html).not.toContain('id="report-exif-title"');
   });
 
-  it('includes the existing Code Security report without exposing secret values', () => {
+  it('renders compact Code Security results without exposing secret values', () => {
     const result = caseResult();
+    result.evidence.push(evidence({
+      id: 'ev-code',
+      filename: 'vulnerable-project-sample.zip',
+      kind: 'code',
+      analyzedAt: '2026-11-21T10:02:00.000Z',
+    }));
     result.codeSecurityScans = [{
       evidenceId: 'ev-code',
       filename: 'vulnerable-project-sample.zip',
@@ -246,7 +253,8 @@ describe('digital evidence report', () => {
           file: 'fake_token.py',
           line: 3,
           rule_id: 'generic-api-key',
-        }],
+          secret: 'training-secret-value',
+        } as SensitiveCodeFinding],
         disclaimer_ar: 'مؤشرات للمراجعة.',
       },
     }];
@@ -261,11 +269,148 @@ describe('digital evidence report', () => {
     });
     const html = renderReport(result);
 
-    expect(html).toContain('المؤشرات المرتبطة بضوابط');
+    expect(html).toContain('مؤشرات الكود المرتبطة بضوابط');
+    expect(html).toContain('<dt>مؤشرات فحص أمان الكود</dt><dd>1</dd>');
+    expect(html).toContain('<dt>ضوابط <bdi dir="ltr">NCA ECC</bdi> المرتبطة</dt><dd>1</dd>');
+    expect(html).toContain('<dt>أسرار محتملة</dt><dd>1</dd>');
+    expect(html.match(/class="report-logo"/g)).toHaveLength(1);
+    expect(html).not.toContain('id="compliance-report-title"');
     expect(html).toContain('CWE-89');
     expect(html).toContain('1-6-3-1');
-    expect(html).toContain('مؤشرات بيانات حساسة في الكود');
+    expect(html).toContain('الإجراء المقترح');
+    expect(html).toContain('استخدام استعلام SQL مع مدخل غير موثوق.');
+    expect(html).toContain('نتائج <bdi dir="ltr">Gitleaks</bdi>: مؤشرات أسرار محتملة');
+    expect(html).toContain('النوع: مفتاح <bdi dir="ltr">API</bdi> محتمل');
     expect(html).not.toContain('training-secret-value');
+  });
+
+  it('does not claim there are no findings or recommendations when code results exist', () => {
+    const result = caseResult();
+    result.findings = [];
+    result.analysisRuns = [];
+    result.codeSecurityScans = [{
+      evidenceId: 'ev-code',
+      filename: 'project.zip',
+      status: 'completed',
+      scannedAt: '2026-11-21T10:02:00.000Z',
+      result: {
+        status: 'ok',
+        fileCount: 1,
+        files: ['app.py'],
+        tools: {
+          semgrep: { status: 'ok', message: '' },
+          gitleaks: { status: 'ok', message: '' },
+        },
+        linked_findings: [{
+          cwe: 89,
+          file: 'app.py',
+          line: 3,
+          nca_control: '1-6-3-1',
+          reason_ar: 'تصل مدخلات غير موثوقة إلى استعلام.',
+        }],
+        secrets_findings: [],
+        disclaimer_ar: '',
+      },
+    }];
+
+    const html = renderReport(result);
+
+    expect(html).toContain('CWE-89');
+    expect(html).not.toContain('لم تُسجّل مؤشرات ضمن الفحوصات المنفذة');
+    expect(html).not.toContain('لا توجد توصيات مرتبطة بالمؤشرات.');
+    expect(html).toContain('الإجراء المقترح متاح بجانب كل مؤشر');
+  });
+
+  it('shows only the latest completed code scan while retaining activity history', () => {
+    const result = caseResult();
+    result.findings = [];
+    result.evidence = [evidence({
+      id: 'ev-code',
+      filename: 'project.zip',
+      kind: 'code',
+      analyzedAt: '2026-11-21T11:00:00.000Z',
+    })];
+    const scanResult = (cwe: number, file: string) => ({
+      status: 'ok',
+      fileCount: 1,
+      files: [file],
+      tools: {
+        semgrep: { status: 'ok', message: '' },
+        gitleaks: { status: 'ok', message: '' },
+      },
+      linked_findings: [{
+        cwe,
+        file,
+        line: 5,
+        nca_control: cwe === 22 ? 'old-control' : 'current-control',
+        reason_ar: `تفاصيل ${file}.`,
+      }],
+      secrets_findings: [],
+      disclaimer_ar: '',
+    });
+    result.codeSecurityScans = [
+      {
+        evidenceId: 'ev-code',
+        filename: 'project.zip',
+        status: 'completed',
+        scannedAt: '2026-11-21T10:00:00.000Z',
+        result: scanResult(22, 'old.py'),
+      },
+      {
+        evidenceId: 'ev-code',
+        filename: 'project.zip',
+        status: 'completed',
+        scannedAt: '2026-11-21T11:00:00.000Z',
+        result: scanResult(89, 'current.py'),
+      },
+    ];
+    result.analysisRuns = [
+      {
+        id: 'old-run',
+        evidenceId: 'ev-code',
+        kind: 'code-security',
+        status: 'completed',
+        startedAt: '2026-11-21T09:59:00.000Z',
+        completedAt: '2026-11-21T10:00:00.000Z',
+        summary: 'نتيجة سابقة.',
+      },
+      {
+        id: 'latest-run',
+        evidenceId: 'ev-code',
+        kind: 'code-security',
+        status: 'completed',
+        startedAt: '2026-11-21T10:59:00.000Z',
+        completedAt: '2026-11-21T11:00:00.000Z',
+        summary: 'النتيجة الحالية.',
+      },
+    ];
+    result.actions = [
+      {
+        id: 'old-action',
+        kind: 'analysis-completed',
+        timestamp: '2026-11-21T10:00:00.000Z',
+        evidenceId: 'ev-code',
+        description: 'حدث فحص سابق محفوظ.',
+      },
+      {
+        id: 'latest-action',
+        kind: 'analysis-completed',
+        timestamp: '2026-11-21T11:00:00.000Z',
+        evidenceId: 'ev-code',
+        description: 'حدث الفحص الأحدث محفوظ.',
+      },
+    ];
+
+    const html = renderReport(result);
+    const evidenceSection = html.slice(html.indexOf('id="report-evidence-title"'), html.indexOf('id="report-code-security-title"'));
+    const codeSection = html.slice(html.indexOf('id="report-code-security-title"'), html.indexOf('id="report-limitations-title"'));
+
+    expect(evidenceSection).toContain('2026-11-21T11:00:00.000Z');
+    expect(evidenceSection).not.toContain('2026-11-21T10:00:00.000Z');
+    expect(codeSection).toContain('CWE-89');
+    expect(codeSection).not.toContain('CWE-22');
+    expect(html).toContain('حدث فحص سابق محفوظ.');
+    expect(html).toContain('حدث الفحص الأحدث محفوظ.');
   });
 
   it('labels and limits a single-file report without case or analyst fields', () => {

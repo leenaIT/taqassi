@@ -271,6 +271,19 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .report-section { margin-top: 20px; }
 .report-section > h3 { font-size: 17px; padding-bottom: 5px; margin-bottom: 8px; border-bottom: 1px solid var(--line); color: var(--forest); }
 .report-summary-lines { display: grid; gap: 5px; padding-inline-start: 22px; }
+.report-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.report-summary-grid > div { display: grid; gap: 3px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--ivory); }
+.report-summary-grid dt, .report-evidence-info-card dt { color: var(--muted); font-size: 11px; }
+.report-summary-grid dd { color: var(--forest); font-size: 18px; font-weight: 700; }
+.report-evidence-info-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.report-evidence-info-card { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); break-inside: avoid; page-break-inside: avoid; }
+.report-evidence-info-card > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+.report-evidence-info-card > header h4 { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.report-evidence-info-card > header span { flex: none; color: var(--muted); font-size: 10px; }
+.report-evidence-info-card > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; margin-top: 8px; }
+.report-evidence-info-card > dl > div { min-width: 0; display: grid; align-content: start; gap: 2px; overflow-wrap: anywhere; }
+.report-evidence-info-card dd { font-size: 11px; }
+.report-evidence-info-card dd small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
 .report-table-wrap { max-width: 100%; overflow-x: auto; }
 .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
 .report-table th, .report-table td { padding: 7px 6px; border: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
@@ -297,6 +310,22 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .report-evidence-table th:nth-child(6) { width: 15%; }
 .report-evidence-table th:nth-child(7) { width: 11%; }
 .report-evidence-table th:nth-child(8) { width: 15%; }
+.report-code-findings-table { min-width: 820px; }
+.report-code-findings-table th:nth-child(1) { width: 21%; }
+.report-code-findings-table th:nth-child(2) { width: 9%; }
+.report-code-findings-table th:nth-child(3) { width: 22%; }
+.report-code-findings-table th:nth-child(4) { width: 14%; }
+.report-code-findings-table th:nth-child(5) { width: 34%; }
+.report-code-findings-table td small { display: block; margin-top: 3px; color: var(--muted); }
+.report-code-mapping-details { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.report-code-mapping-details summary { width: fit-content; cursor: pointer; }
+.report-code-mapping-details p { margin-top: 4px; }
+.report-code-secrets { margin-top: 14px; }
+.report-code-secrets h4 { margin-bottom: 5px; color: var(--forest); font-size: 14px; }
+.report-code-secrets > p { color: var(--muted); font-size: 11px; }
+.report-code-secrets ul { display: grid; gap: 6px; padding-inline-start: 20px; margin-top: 7px; }
+.report-code-secrets li { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 11px; }
+.report-empty { color: var(--muted); }
 .report-behaviors { padding-inline-start: 16px; }
 .report-finding-evidence { display: grid; gap: 3px; margin-top: 5px; color: #625d54; font-size: 9px; }
 .report-finding-evidence code { display: block; direction: ltr; text-align: left; white-space: pre-wrap; font: 9px var(--mono); }
@@ -395,6 +424,7 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .nav-link { font-size: 12px; }
   .scan-info-grid { grid-template-columns: 1fr; }
   .compliance-report-header { flex-direction: column; }
+  .report-evidence-info-list { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
@@ -427,6 +457,12 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .report-section :is(h3,h4) { break-after: avoid; }
   .report-section { margin-top: 13px; }
   .report-table-wrap { overflow: visible; }
+  .report-code-findings-table { min-width: 0; font-size: 8px; }
+  .report-code-findings-table th, .report-code-findings-table td { padding: 4px 3px; }
+  .report-code-mapping-details:not([open]) > :not(summary) { display: block !important; }
+  .report-evidence-info-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-evidence-info-card { padding: 7px; }
+  .report-evidence-info-card > dl { gap: 4px 6px; }
   .report-table { min-width: 0; font-size: 8pt; }
   .report-table th, .report-table td { padding: 4px; }
   .report-table tr, .report-timeline-events li, .report-finding-evidence { break-inside: avoid; page-break-inside: avoid; }

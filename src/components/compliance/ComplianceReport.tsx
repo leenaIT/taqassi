@@ -7,6 +7,7 @@ import type {
   ScanToolName,
 } from '../../services/scanApi';
 import taqassiLogo from '../../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
+import { secretTypeLabel, VULNERABILITIES } from './reportPresentation';
 
 interface ScanReportProps {
   result: ScanApiResponse;
@@ -20,49 +21,12 @@ const CONTROLS = [
   { id: '2-8-3-2', title: 'إدارة مفاتيح التشفير' },
 ] as const;
 
-const VULNERABILITIES: Record<number, { name: ReactNode; remediation: ReactNode }> = {
-  89: {
-    name: <>حقن <bdi dir="ltr">SQL</bdi></>,
-    remediation: <>استخدام استعلامات بمعاملات (<bdi dir="ltr" className="scan-code">Parameterized Queries</bdi>).</>,
-  },
-  79: {
-    name: 'البرمجة عبر المواقع',
-    remediation: <>استخدام <bdi dir="ltr" className="scan-code">textContent</bdi> أو ترميز المخرجات بدل <bdi dir="ltr" className="scan-code">innerHTML</bdi>.</>,
-  },
-  78: {
-    name: 'حقن أوامر نظام التشغيل',
-    remediation: <>استخدام <bdi dir="ltr" className="scan-code">subprocess</bdi> بقائمة وسائط دون <bdi dir="ltr" className="scan-code">shell</bdi> وتجنب <bdi dir="ltr" className="scan-code">os.system</bdi>.</>,
-  },
-  22: {
-    name: 'اجتياز المسار',
-    remediation: <>حل المسار (<bdi dir="ltr" className="scan-code">resolve</bdi>) ثم التحقق من أنه داخل المجلد المسموح.</>,
-  },
-  94: {
-    name: 'حقن التعليمات البرمجية',
-    remediation: <>تجنب <bdi dir="ltr" className="scan-code">exec</bdi>/<bdi dir="ltr" className="scan-code">eval</bdi> واستخدام <bdi dir="ltr" className="scan-code">ast.literal_eval</bdi> للبيانات.</>,
-  },
-  327: {
-    name: 'استخدام خوارزمية تشفير ضعيفة',
-    remediation: <>استخدام خوارزمية معتمدة مثل <bdi dir="ltr" className="scan-code">AES-GCM</bdi> بدل <bdi dir="ltr" className="scan-code">DES/ECB</bdi>.</>,
-  },
-  321: {
-    name: 'مفتاح تشفير مكتوب داخل الكود',
-    remediation: 'تحميل المفتاح من مدير أسرار أو متغير بيئة بدل تضمينه في الكود.',
-  },
-};
-
 const TOOL_LABELS: Record<ScanToolName, string> = {
   semgrep: 'Semgrep',
   gitleaks: 'Gitleaks',
 };
 
-const DETECTION_TYPE_LABELS: Record<string, ReactNode> = {
-  'generic-api-key': <>مفتاح <bdi dir="ltr">API</bdi> محتمل</>,
-  'private-key': 'مفتاح خاص',
-  'aws-access-token': <>رمز وصول <bdi dir="ltr">AWS</bdi></>,
-  'github-pat': <>رمز وصول <bdi dir="ltr">GitHub</bdi></>,
-  'password-in-url': 'كلمة مرور ضمن رابط',
-};
+const FINDING_LINE_LABEL = 'السطر:';
 
 interface FindingDetailsGroup {
   key: string;
@@ -170,7 +134,7 @@ function FindingCard({ detail, controlId }: {
         <small className="scan-cwe-tag"><bdi dir="ltr">CWE-{detail.cwe}</bdi></small>
       </header>
       <p className="scan-lines">
-        <strong>الأسطر:</strong>{' '}
+        <strong>{FINDING_LINE_LABEL}</strong>{' '}
         {lineNumbers.length > 0 && <bdi dir="ltr">{lineNumbers.join('، ')}</bdi>}
         {hasUnknownLine && <span>{lineNumbers.length > 0 ? '، ' : ''}غير محدد</span>}
       </p>
@@ -183,7 +147,6 @@ function FindingCard({ detail, controlId }: {
 }
 
 function SensitiveFinding({ finding }: { finding: SecretFinding }) {
-  const detectionType = DETECTION_TYPE_LABELS[finding.rule_id];
   return (
     <li className="scan-secret-finding">
       <dl>
@@ -197,7 +160,7 @@ function SensitiveFinding({ finding }: { finding: SecretFinding }) {
         </div>
         <div>
           <dt>نوع البيانات المكتشفة</dt>
-          <dd>{detectionType ?? <bdi dir="ltr">{finding.rule_id}</bdi>}</dd>
+          <dd>{secretTypeLabel(finding.rule_id)}</dd>
         </div>
       </dl>
     </li>
@@ -247,7 +210,7 @@ export default function ComplianceReport({ result, zipName, scannedAt }: ScanRep
           <img className="report-logo compliance-report-logo" src={taqassiLogo} alt="تقصّي، TAQASSI" />
           <h2 id="compliance-report-title">فحص أمان الكود</h2>
           <p className="scan-report-description">
-            يفحص ملفات <bdi dir="ltr">Python</bdi>، ويكشف <bdi dir="ltr">XSS</bdi> في <bdi dir="ltr">JavaScript</bdi>
+            حلّل الكود البرمجي، واكتشف مؤشرات الضعف الأمني، وتعرّف على ارتباطها بضوابط الأمن السيبراني.
           </p>
         </div>
       </header>
