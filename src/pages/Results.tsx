@@ -216,7 +216,6 @@ function DemoFilePicker({ caseResult, busy, onAnalyze, onCaseReport }: {
     <main className="demo-workspace" dir="rtl">
       <header className="demo-workspace-header">
         <div>
-          <p className="eyebrow">بيانات تدريبية اصطناعية</p>
           <h1>اختر ملفًا لتحليله</h1>
         </div>
         <DemoButton label="إعادة ضبط الديمو" className="text-button" disabled={busy} />
