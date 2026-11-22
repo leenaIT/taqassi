@@ -64,7 +64,6 @@ export default function Intake() {
         <header className="page-heading">
           <p className="eyebrow">مساحة تقصّي</p>
           <h1>كيف تريد أن تبدأ؟</h1>
-          <p>اختر مسار العمل المناسب. يمكنك تحليل ملف منفرد دون إنشاء قضية، أو جمع أدلة متعددة ضمن قضية.</p>
         </header>
         <div className="intake-path-grid">
           <Link to="/intake/file" className="intake-path-card">
@@ -83,7 +82,7 @@ export default function Intake() {
         <section className="demo-banner" aria-labelledby="demo-banner-title">
           <div>
             <h2 id="demo-banner-title">جرّب تقصّي بملفات جاهزة</h2>
-            <p>ثلاثة ملفات تدريبية، بلا تحليل تلقائي. اختر التحليل يدويًا.</p>
+            <p>جرّب أدوات التحليل باستخدام ملفات تجريبية جاهزة، وتعرّف على النتائج التي يقدمها تقصّي.</p>
           </div>
           <DemoButton label="جرّب الآن" className="button button-secondary" />
         </section>
