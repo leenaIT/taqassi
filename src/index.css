@@ -525,15 +525,41 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .landing-page .land-button.secondary:hover { background: #ebe4d8; }
 .landing-page .land-button .arrow { font-family: var(--font-sans); font-size: 17px; direction: ltr; }
 .landing-page .hero-section { padding: clamp(45px, 7vw, 92px) 0 86px; }
-.landing-page .hero-grid { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; }
+.landing-page .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(350px, .8fr); align-items: center; gap: clamp(42px, 8vw, 112px); }
 .landing-page .hero-text { padding-block: 18px; }
 .landing-page .hero-text h1 {
-  margin-top: 24px; max-width: 12ch; color: var(--taq-forest);
+  margin-top: 24px; max-width: 13ch; color: var(--taq-forest);
   font-size: clamp(42px, 5.8vw, 76px); line-height: 1.3; letter-spacing: -.055em;
   font-family: var(--font-serif-display); font-weight: 700; text-wrap: balance;
 }
 .landing-page .hero-text > p { max-width: 49ch; margin-top: 22px; color: #70685d; font-size: 16px; line-height: 2.05; }
 .landing-page .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 11px; margin-top: 31px; }
+.landing-page .hero-actions .demo-control { display: inline-grid; }
+.landing-page .hero-actions .demo-control > button { font: inherit; }
+.landing-page .hero-demo-note { margin-top: 12px !important; color: #81796d !important; font-size: 12px !important; line-height: 1.7 !important; }
+.landing-page .hero-flow {
+  position: relative; padding: clamp(22px, 3vw, 34px); border: 1px solid #486052;
+  background: var(--taq-forest); color: var(--taq-ivory); box-shadow: 12px 12px 0 #e7dfd2;
+}
+.landing-page .hero-flow::before {
+  content: ""; position: absolute; inset: 9px; border: 1px solid #ffffff20; pointer-events: none;
+}
+.landing-page .hero-flow-heading { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid #ffffff35; }
+.landing-page .hero-flow-heading > span { font-size: 18px; font-weight: 700; }
+.landing-page .hero-flow-heading bdi { color: #d1bd94; font: 9px var(--mono); letter-spacing: .12em; }
+.landing-page .hero-flow-list {
+  position: relative; list-style: none; padding: 0; margin: 17px 0 18px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); direction: rtl;
+}
+.landing-page .hero-flow-list::before { content: ""; position: absolute; inset-inline: 14%; top: 30px; height: 1px; background: #b9aa8b; opacity: .65; }
+.landing-page .hero-flow-list li { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; text-align: center; gap: 7px; padding-inline: 5px; }
+.landing-page .hero-flow-index { align-self: flex-start; color: #d2bd91; font: 10px var(--mono); }
+.landing-page .hero-flow-symbol { display: grid; place-items: center; width: 43px; height: 43px; border: 1px solid #a99876; border-radius: 50%; background: var(--taq-forest); color: #f1e8d7; }
+.landing-page .hero-flow-symbol svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.landing-page .hero-flow-list strong { margin-top: 3px; font-size: 13px; font-weight: 500; }
+.landing-page .hero-flow-list small { color: #d0c8b8; font-size: 10px; line-height: 1.6; text-wrap: balance; }
+.landing-page .hero-flow-foot { position: relative; display: flex; align-items: center; gap: 9px; color: #e2d3b4; font-size: 11px; }
+.landing-page .flow-rule { width: 19px; height: 1px; background: #d2bd91; }
 .landing-page .section-intro { display: flex; justify-content: space-between; align-items: end; gap: 36px; margin-bottom: 53px; }
 .landing-page .section-intro > p { max-width: 39ch; }
 .landing-page .features-section { background: var(--taq-paper); border-block: 1px solid #e8e0d4; }
@@ -572,6 +598,10 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .landing-page .footer-bottom { display: flex; justify-content: space-between; gap: 12px; margin-top: 29px; padding-top: 16px; border-top: 1px solid #ded5c7; color: #8a8174; font-size: 10px; }
 .landing-page [data-reveal] { opacity: 0; transform: translateY(15px); transition: opacity .65s ease, transform .65s ease; }
 .landing-page [data-reveal].is-visible { opacity: 1; transform: translateY(0); }
+@media (min-width: 761px) and (max-width: 980px) {
+  .landing-page .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .landing-page .hero-flow { width: min(100%, 640px); justify-self: center; }
+}
 @media (max-width: 760px) {
   .landing-nav { min-height: 68px; }
   .landing-nav .mobile-toggle { display: block; }
@@ -585,8 +615,9 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .landing-nav .nav-cta { text-align: center; margin-top: 5px; }
   .landing-page .land-wrap { width: calc(100% - 40px); }
   .landing-page .hero-section { padding-top: 43px; }
-  .landing-page .hero-grid { grid-template-columns: minmax(0, 760px); }
+  .landing-page .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .landing-page .hero-text h1 { max-width: 13ch; font-size: clamp(42px, 11vw, 62px); }
+  .landing-page .hero-flow { width: min(100%, 620px); justify-self: center; }
   .landing-page .section-intro { align-items: start; flex-direction: column; gap: 14px; margin-bottom: 35px; }
   .landing-page .features-layout { grid-template-columns: 1fr; }
   .landing-page .feature-item,
@@ -603,6 +634,11 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .landing-page .land-wrap { width: calc(100% - 32px); }
   .landing-page .hero-actions { align-items: stretch; flex-direction: column; }
   .landing-page .hero-actions .land-button { width: 100%; }
+  .landing-page .hero-actions .demo-control { width: 100%; }
+  .landing-page .hero-flow { padding: 20px 15px; box-shadow: 6px 6px 0 #e7dfd2; }
+  .landing-page .hero-flow-list { margin-inline: -4px; }
+  .landing-page .hero-flow-list li { padding-inline: 2px; }
+  .landing-page .hero-flow-list small { font-size: 9px; }
   .landing-page .steps-track { grid-template-columns: 1fr; gap: 25px; }
   .landing-page .step { display: grid; grid-template-columns: 39px 1fr; column-gap: 10px; }
   .landing-page .step-marker { grid-row: span 2; }

@@ -1,5 +1,6 @@
 import { useEffect, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import DemoButton from '../components/DemoButton';
 import taqassiLogo from '../../attached_assets/Logo_Edit_With_Background_Removal_(2)_1795276104822.png';
 
 const features = [
@@ -75,8 +76,19 @@ export default function Landing() {
             <p>منصة تساعد على تنظيم الأدلة الرقمية وتحليل الملفات والصور والسجلات والأكواد البرمجية، وعرض النتائج في تقرير واحد.</p>
             <div className="hero-actions">
               <Link to="/intake" className="land-button">ابدأ التحقيق <span className="arrow" aria-hidden="true">←</span></Link>
+              <DemoButton label="جرّب الآن" className="land-button secondary" />
             </div>
+            <p className="hero-demo-note">تجربة بملفات تدريبية؛ تُضاف الأدلة دون تشغيل أي تحليل تلقائيًا.</p>
           </div>
+          <aside className="hero-flow" data-reveal aria-label="مسار العمل من الدليل إلى التقرير">
+            <h2 className="hero-flow-heading"><span>من الدليل إلى التقرير</span><bdi dir="ltr">EVIDENCE / REVIEW / REPORT</bdi></h2>
+            <ol className="hero-flow-list">
+              <li><span className="hero-flow-index">01</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h9l5 5v10H5zM14 4.5v5h5M8 14h8M8 17h5" /></svg></span><strong>أدلة منظّمة</strong><small>ملفات، صور، وسجلات</small></li>
+              <li><span className="hero-flow-index">02</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.2-3 7.3-7 10-4-2.7-7-5.8-7-10V6zM9 12h6M12 9v6" /></svg></span><strong>مراجعة يدوية</strong><small>اختر التحليل لكل دليل</small></li>
+              <li><span className="hero-flow-index">03</span><span className="hero-flow-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6M9 18h3" /></svg></span><strong>تقرير القضية</strong><small>اجمع ما اكتمل من النتائج</small></li>
+            </ol>
+            <div className="hero-flow-foot"><span className="flow-rule" aria-hidden="true" />التحليل يبدأ باختيارك</div>
+          </aside>
         </div>
       </section>
 
