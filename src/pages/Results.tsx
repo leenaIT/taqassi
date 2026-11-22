@@ -205,11 +205,13 @@ const demoDescriptions: Record<string, string> = {
   'vulnerable-project-sample.zip': 'مشروع كود يحتوي على ثغرات',
 };
 
-function DemoFilePicker({ caseResult, busy, onAnalyze, onCaseReport }: {
+function DemoFilePicker({ caseResult, busy, hasSavedCases, onAnalyze, onCaseReport, onRestorePreviousCase }: {
   caseResult: CaseResult;
   busy: boolean;
+  hasSavedCases: boolean;
   onAnalyze: (evidenceId: string) => void;
   onCaseReport: () => void;
+  onRestorePreviousCase: () => void;
 }) {
   const demoFiles = caseResult.evidence.filter((item) => item.filename in demoDescriptions);
   return (
@@ -217,8 +219,9 @@ function DemoFilePicker({ caseResult, busy, onAnalyze, onCaseReport }: {
       <header className="demo-workspace-header">
         <div>
           <h1>اختر ملفًا لتحليله</h1>
+          {hasSavedCases && <button type="button" className="text-button" onClick={onRestorePreviousCase}>العودة للجلسة السابقة</button>}
         </div>
-        <DemoButton label="إعادة ضبط الديمو" className="text-button" disabled={busy} />
+        <DemoButton label="إعادة ضبط الديمو" className="text-button" disabled={busy} confirmReset />
       </header>
       <div className="demo-file-list">
         {demoFiles.map((evidence) => (
@@ -407,7 +410,7 @@ function SingleFileWorkspace({ caseResult, evidence, busy, stage, error, onAnaly
 }
 
 export default function Results({ initialSection }: { initialSection?: WorkspaceSection } = {}) {
-  const { caseResult, setCaseResult } = useCase();
+  const { caseResult, setCaseResult, savedCaseResults, setSavedCaseResults } = useCase();
   const location = useLocation();
   const navigate = useNavigate();
   const section = currentSection(location.pathname, location.search, initialSection);
@@ -517,10 +520,23 @@ export default function Results({ initialSection }: { initialSection?: Workspace
         />
       );
     }
-    return <DemoFilePicker caseResult={caseResult} busy={Boolean(busyEvidenceId)} onCaseReport={() => navigate('/case?demoView=case-report')} onAnalyze={(evidenceId) => {
-      navigate(`/case?evidenceId=${evidenceId}`);
-      void handleAnalysis(evidenceId);
-    }} />;
+    const previousCase = savedCaseResults[savedCaseResults.length - 1];
+    return <DemoFilePicker
+      caseResult={caseResult}
+      busy={Boolean(busyEvidenceId)}
+      hasSavedCases={savedCaseResults.length > 0}
+      onCaseReport={() => navigate('/case?demoView=case-report')}
+      onRestorePreviousCase={() => {
+        if (!previousCase) return;
+        setSavedCaseResults(savedCaseResults.slice(0, -1));
+        setCaseResult(previousCase);
+        navigate(previousCase.isSingleFile ? '/case' : '/case?section=overview');
+      }}
+      onAnalyze={(evidenceId) => {
+        navigate(`/case?evidenceId=${evidenceId}`);
+        void handleAnalysis(evidenceId);
+      }}
+    />;
   }
 
   return (
@@ -533,7 +549,7 @@ export default function Results({ initialSection }: { initialSection?: Workspace
         </div>
         <div className="workspace-header-actions">
           {caseResult.isDemo && <span className="demo-badge">بيانات تدريبية اصطناعية</span>}
-          {caseResult.isDemo && <DemoButton label="إعادة ضبط الديمو" className="button button-secondary" />}
+          {caseResult.isDemo && <DemoButton label="إعادة ضبط الديمو" className="button button-secondary" confirmReset />}
         </div>
       </header>
       <div className="workspace-tabs" role="tablist" aria-label="أقسام القضية">

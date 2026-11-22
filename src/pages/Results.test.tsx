@@ -52,10 +52,12 @@ function demoCase(): CaseResult {
   };
 }
 
-function renderResults(result: CaseResult, entry: string): string {
+function renderResults(result: CaseResult, entry: string, savedCaseResult: CaseResult | null = null): string {
   useCaseMock.mockReturnValue({
     caseResult: result,
     setCaseResult: vi.fn(),
+    savedCaseResults: savedCaseResult ? [savedCaseResult] : [],
+    setSavedCaseResults: vi.fn(),
     setAnalystNotes: vi.fn(),
   });
   return renderToStaticMarkup(
@@ -81,6 +83,16 @@ describe('demo workspace', () => {
     expect((html.match(/حلّل هذا الملف/g) ?? [])).toHaveLength(3);
     expect(html).not.toContain('سلامة الدليل');
     expect(html).not.toContain('لم يُتحقق من سلامة الدليل');
+  });
+
+  it('offers a way back to a saved case from the demo file picker', () => {
+    const previousCase = demoCase();
+    previousCase.isDemo = false;
+    previousCase.caseReference = 'CASE-SAVED';
+
+    const html = renderResults(demoCase(), '/case', previousCase);
+
+    expect(html).toContain('العودة للجلسة السابقة');
   });
 
   it('keeps the manual case workspace on its existing evidence flow', () => {

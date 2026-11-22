@@ -8,22 +8,21 @@ export default function DemoButton({
   label = 'جرّب الآن',
   className = 'button button-secondary',
   disabled: externallyDisabled = false,
+  confirmReset = false,
 }: {
   label?: string;
   className?: string;
   disabled?: boolean;
+  confirmReset?: boolean;
 }) {
   const navigate = useNavigate();
-  const { caseResult, setCaseResult } = useCase();
+  const { caseResult, setCaseResult, savedCaseResults, setSavedCaseResults } = useCase();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function createDemoCase() {
     if (busy || externallyDisabled) return;
-    if (caseResult && !caseResult.isDemo && !window.confirm(
-      'ستُستبدل القضية الحالية في هذه الجلسة بملفات تدريبية. تابع فقط بعد حفظ ما تحتاجه من التقرير.',
-    )) return;
-    if (caseResult?.isDemo && (caseResult.analysisRuns?.length ?? 0) > 0 && !window.confirm(
+    if (confirmReset && caseResult?.isDemo && (caseResult.analysisRuns?.length ?? 0) > 0 && !window.confirm(
       'سيُعاد إعداد الديمو وتُحذف نتائجه الحالية من الجلسة. هل تريد المتابعة؟',
     )) return;
 
@@ -38,6 +37,7 @@ export default function DemoButton({
         files: await createDemoFiles(),
         isDemo: true,
       });
+      if (caseResult && !confirmReset) setSavedCaseResults([...savedCaseResults, caseResult]);
       setCaseResult(result);
       navigate('/case?section=overview');
     } catch (cause) {

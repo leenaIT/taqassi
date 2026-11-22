@@ -6,6 +6,8 @@ import type { CaseResult } from '../types/analysis';
 interface CaseContextValue {
   caseResult: CaseResult | null;
   setCaseResult: (result: CaseResult | null) => void;
+  savedCaseResults: CaseResult[];
+  setSavedCaseResults: (results: CaseResult[]) => void;
   setAnalystNotes: (notes: string) => void;
 }
 
@@ -13,12 +15,13 @@ const CaseContext = createContext<CaseContextValue | null>(null);
 
 export function CaseProvider({ children }: { children: ReactNode }) {
   const [caseResult, setCaseResult] = useState<CaseResult | null>(null);
+  const [savedCaseResults, setSavedCaseResults] = useState<CaseResult[]>([]);
 
   const setAnalystNotes = (notes: string) =>
     setCaseResult((prev) => (prev ? { ...prev, analystNotes: notes } : prev));
 
   return (
-    <CaseContext.Provider value={{ caseResult, setCaseResult, setAnalystNotes }}>
+    <CaseContext.Provider value={{ caseResult, setCaseResult, savedCaseResults, setSavedCaseResults, setAnalystNotes }}>
       {children}
     </CaseContext.Provider>
   );
