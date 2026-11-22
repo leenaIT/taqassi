@@ -543,13 +543,6 @@ small { color: var(--muted); font-size: .82em; }
 .landing-page .feature-no { color: #a48b65; font: 11px var(--mono); direction: ltr; }
 .landing-page .feature-item h3 { color: var(--taq-forest); font-size: 18px; font-weight: 600; }
 .landing-page .feature-item p { max-width: 50ch; color: #777064; font-size: 13px; line-height: 1.95; }
-.landing-page .feature-visual { height: 30px; margin-top: 14px; display: flex; align-items: end; gap: 4px; opacity: .72; }
-.landing-page .feature-visual i { display: block; width: 4px; background: #b9aa8f; }
-.landing-page .feature-visual i:nth-child(1) { height: 11px; }
-.landing-page .feature-visual i:nth-child(2) { height: 22px; }
-.landing-page .feature-visual i:nth-child(3) { height: 16px; }
-.landing-page .feature-visual i:nth-child(4) { height: 27px; background: var(--taq-forest); }
-.landing-page .feature-visual i:nth-child(5) { height: 13px; }
 .landing-page .feature-line { height: 1px; width: 65px; margin-top: 24px; background: #c8baa6; }
 .landing-page .feature-labels { display: flex; gap: 7px; margin-top: 15px; }
 .landing-page .feature-labels span { border: 1px solid #ded5c8; padding: 3px 7px; color: #756b5e; font: 8px var(--mono); direction: ltr; }

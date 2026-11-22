@@ -148,7 +148,6 @@ export default function Landing() {
               <article className="feature-item" key={title} data-reveal>
                 <div className="feature-head"><span className="feature-icon">{featureIcons[index]}</span><span className="feature-no">0{index + 1}</span><h3>{title}</h3></div>
                 <p>{description}</p>
-                {index === 3 && <div className="feature-visual" aria-hidden="true"><i /><i /><i /><i /><i /></div>}
                 {index === 6 && <div className="feature-line" aria-hidden="true" />}
               </article>
             ))}
@@ -160,7 +159,6 @@ export default function Landing() {
         <div className="land-wrap">
           <div className="section-intro" data-reveal>
             <div><span className="land-kicker">مسار العمل</span><h2 className="land-section-title" id="steps-title">كيف تستخدم تقصّي؟</h2></div>
-            <p className="land-copy">خطوات مترابطة تحفظ سياق القضية من أول ملف حتى التقرير.</p>
           </div>
           <ol className="steps-track">
             {steps.map(([title, description], index) => (
