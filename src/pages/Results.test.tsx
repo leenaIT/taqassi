@@ -75,9 +75,9 @@ describe('demo workspace', () => {
     expect(html).toContain('evidence-photo-exif.png');
     expect(html).toContain('صورة تحتوي بيانات EXIF');
     expect(html).toContain('web-attack-scenario.log');
-    expect(html).toContain('سجل Apache فيه سيناريو هجوم');
+    expect(html).toContain('سجل Apache يحتوي سيناريو هجوم');
     expect(html).toContain('vulnerable-project-sample.zip');
-    expect(html).toContain('مشروع كود فيه ثغرات');
+    expect(html).toContain('مشروع كود يحتوي على ثغرات');
     expect((html.match(/حلّل هذا الملف/g) ?? [])).toHaveLength(3);
     expect(html).not.toContain('سلامة الدليل');
     expect(html).not.toContain('لم يُتحقق من سلامة الدليل');
@@ -113,7 +113,7 @@ describe('demo workspace', () => {
     expect(html).not.toContain('اسم المحلل');
   });
 
-  it('opens the single-file report route with an explicit file scope', () => {
+  it('opens the single-file report route with file details', () => {
     const result = demoCase();
     result.isDemo = false;
     result.isSingleFile = true;
@@ -128,8 +128,8 @@ describe('demo workspace', () => {
     }];
     const html = renderResults(result, '/case?section=report');
 
-    expect(html).toContain('نطاق التقرير');
-    expect(html).toContain('تحليل ملف منفرد');
+    expect(html).not.toContain('نطاق التقرير');
+    expect(html).not.toContain('تحليل ملف منفرد');
     expect(html).toContain('web-attack-scenario.log');
     expect(html).not.toContain('قضية تدريبية');
   });
@@ -206,7 +206,7 @@ describe('demo workspace', () => {
     expect(html).not.toContain('vulnerable-project-sample.zip');
   });
 
-  it('offers a case report only after manual analyses and scopes it to analyzed demo files', () => {
+  it('offers a case report only after manual analyses and filters to analyzed demo files', () => {
     const result = demoCase();
     result.analysisRuns = [{
       id: 'log-run',
@@ -222,8 +222,8 @@ describe('demo workspace', () => {
     const reportHtml = renderResults(result, '/case?demoView=case-report');
 
     expect(pickerHtml).toContain('تقرير القضية');
-    expect(reportHtml).toContain('نطاق التقرير');
-    expect(reportHtml).toContain('القضية — الأدلة التي شُغّل تحليلها');
+    expect(reportHtml).not.toContain('نطاق التقرير');
+    expect(reportHtml).not.toContain('القضية — الأدلة التي شُغّل تحليلها');
     expect(reportHtml).toContain('web-attack-scenario.log');
     expect(reportHtml).not.toContain('evidence-photo-exif.png');
     expect(reportHtml).not.toContain('vulnerable-project-sample.zip');

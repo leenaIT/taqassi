@@ -201,8 +201,8 @@ function FindingsSection({ caseResult }: { caseResult: CaseResult }) {
 
 const demoDescriptions: Record<string, string> = {
   'evidence-photo-exif.png': 'صورة تحتوي بيانات EXIF',
-  'web-attack-scenario.log': 'سجل Apache فيه سيناريو هجوم',
-  'vulnerable-project-sample.zip': 'مشروع كود فيه ثغرات',
+  'web-attack-scenario.log': 'سجل Apache يحتوي سيناريو هجوم',
+  'vulnerable-project-sample.zip': 'مشروع كود يحتوي على ثغرات',
 };
 
 function DemoFilePicker({ caseResult, busy, onAnalyze, onCaseReport }: {
@@ -309,7 +309,9 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {hasAttempted && <>
-        {evidence.analysisStatus && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
+        {(evidence.error || (evidence.kind !== 'image' && evidence.analysisStatus)) && (
+          <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>
+        )}
         <DemoHashResult evidence={evidence} />
         {evidence.kind === 'image' && (
           <section className="demo-result-section" aria-labelledby="demo-exif-title">

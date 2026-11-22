@@ -152,12 +152,12 @@ function renderReport(result: CaseResult): string {
 describe('digital evidence report', () => {
   beforeEach(() => useCaseMock.mockReset());
 
-  it('renders a dynamic summary, ordered indicators, compact evidence, and an appendix', () => {
+  it('renders ordered indicators, compact evidence, and an appendix without the summary section', () => {
     const html = renderReport(caseResult());
 
     expect(html).toContain('CASE-TEST');
-    expect(html).toContain('بيانات تدريبية اصطناعية');
-    expect(html).toContain('عدد المصادر المشبوهة');
+    expect(html).not.toContain('بيانات تدريبية اصطناعية — ليست أدلة حقيقية.');
+    expect(html).not.toContain('report-summary-title');
     expect(html).toContain('198.51.100.25');
     expect(html).toContain('سطر الدخول الناجح');
     expect(html).toContain('POST /login HTTP/1.1 302');
@@ -174,7 +174,6 @@ describe('digital evidence report', () => {
     expect(html).toContain('متوافق');
     expect(html).toContain('غير متوافق');
     expect(html).toContain('غير حاسمة');
-    expect(html).toContain('تحتاج إلى مراجعة');
     expect(html).toContain('sample.py');
     expect(html.indexOf('LOG-004')).toBeLessThan(html.indexOf('LOG-002'));
     expect(html.indexOf('LOG-002')).toBeLessThan(html.indexOf('CODE-002'));
@@ -282,8 +281,8 @@ describe('digital evidence report', () => {
 
     const html = renderReport(result);
 
-    expect(html).toContain('نطاق التقرير');
-    expect(html).toContain('تحليل ملف منفرد');
+    expect(html).not.toContain('نطاق التقرير');
+    expect(html).not.toContain('تحليل ملف منفرد');
     expect(html).toContain('access.log');
     expect(html).not.toContain('قضية اختبار');
     expect(html).not.toContain('محلل تجريبي');

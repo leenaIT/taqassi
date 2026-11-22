@@ -52,24 +52,6 @@ function ReportHash({ label, snapshot }: { label: string; snapshot?: HashSnapsho
   );
 }
 
-function integritySummary(evidence: Evidence[]): string {
-  if (!evidence.length) return 'لا توجد أدلة مرفقة.';
-  const issues = evidence.flatMap((item) => {
-    const itemIssues: string[] = [];
-    if (item.preAnalysisHash && !item.postAnalysisHash) {
-      itemIssues.push(`${item.filename} (لم تُجر مقارنة السلامة بعد)`);
-    } else if (item.integrityStatus !== 'verified') {
-      itemIssues.push(`${item.filename} (${integrityLabels[item.integrityStatus].title})`);
-    }
-    if (item.expectedHash && item.hashVerification !== 'match') {
-      const comparison = referenceLabels[item.hashVerification ?? 'unverified'];
-      itemIssues.push(`${item.filename} (مقارنة البصمة المرجعية: ${comparison})`);
-    }
-    return itemIssues;
-  });
-  return issues.length ? `تحتاج إلى مراجعة: ${issues.join('؛ ')}` : 'كل الأدلة متحققة السلامة.';
-}
-
 function extensionMatchLabel(match: Evidence['extensionMatch']): string {
   if (match === true) return 'متوافق';
   if (match === false) return 'غير متوافق';
@@ -286,35 +268,15 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
     actions: (originalCase.actions ?? []).filter((action) => action.evidenceId && analysisEvidenceIds.includes(action.evidenceId)),
   } : caseResult;
   const isFileReport = Boolean(evidenceId || result.isSingleFile);
-  const reportScope = evidenceId
-    ? 'ملف محدد فقط'
-    : result.isSingleFile
-      ? 'تحليل ملف منفرد'
-      : analysisEvidenceIds
-        ? 'القضية — الأدلة التي شُغّل تحليلها'
-        : 'القضية كاملة';
-
   const summary = buildReportSummary(result);
   const localFindingCount = result.findings.length;
-  const codeFindingCount = (result.codeSecurityScans ?? []).reduce((count, scan) =>
-    count + (scan.result?.linked_findings.length ?? 0) + (scan.result?.secrets_findings.length ?? 0), 0);
   const findingCount = localFindingCount;
   const completedAnalyses = (result.analysisRuns ?? []).filter((run) => run.status === 'completed');
   const attemptedAnalysis = (result.analysisRuns ?? []).length > 0;
   const hasCompletedAnalysis = completedAnalyses.length > 0
     || result.findings.length > 0
     || (result.codeSecurityScans ?? []).some((scan) => Boolean(scan.result));
-  const hasLogAnalysis = completedAnalyses.some((run) => run.kind === 'apache-log');
-  const hasSuccessfulLogin = result.findings.some((finding) => finding.ruleId === 'LOG-004');
-  const successfulLoginSummary = hasSuccessfulLogin
-    ? summary.successfulLoginLines.length
-      ? `رُصد دخول ناجح بعد محاولات فاشلة (${summary.successfulLoginLines.length === 1 ? 'السطر' : 'الأسطر'}: ${summary.successfulLoginLines.map(formatNumber).join('، ')})`
-      : 'رُصد دخول ناجح بعد محاولات فاشلة؛ رقم السطر غير متاح.'
-    : 'لم يُرصد دخول ناجح بعد محاولات فاشلة.';
   const evidenceById = new Map(result.evidence.map((item) => [item.id, item]));
-  const totalFindingsBySeverity = summary.severityCounts.high
-    + summary.severityCounts.medium
-    + summary.severityCounts.low;
 
   function printReport() {
     const timestamp = new Date().toISOString();
@@ -366,7 +328,6 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
               <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
               <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
             </>}
-            <div><dt>نطاق التقرير</dt><dd>{reportScope}</dd></div>
             {isFileReport && result.evidence[0] && <div><dt>الملف</dt><dd><bdi>{result.evidence[0].filename}</bdi></dd></div>}
             <div>
               <dt>تاريخ الإنشاء</dt>
@@ -375,25 +336,6 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
           </dl>
         </header>
         {!isFileReport && result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
-        {result.isDemo && <p className="report-demo">بيانات تدريبية اصطناعية — ليست أدلة حقيقية.</p>}
-
-        <section className="report-section" aria-labelledby="report-summary-title">
-          <h3 id="report-summary-title">الخلاصة</h3>
-          <ul className="report-summary-lines">
-            <li>
-              عدد المؤشرات المحلية حسب الخطورة: مرتفع {formatNumber(summary.severityCounts.high)} ·
-              متوسط {formatNumber(summary.severityCounts.medium)} · منخفض {formatNumber(summary.severityCounts.low)}
-              {' '}({formatNumber(totalFindingsBySeverity)} إجمالًا)
-            </li>
-            <li>عدد المصادر المشبوهة: {formatNumber(summary.suspiciousSources.length)}</li>
-            {(result.codeSecurityScans ?? []).length > 0
-              && <li>مؤشرات فحص أمان الكود: {formatNumber(codeFindingCount)}</li>}
-            {hasLogAnalysis && <li>{successfulLoginSummary}</li>}
-            <li>التحليلات المكتملة: {formatNumber(completedAnalyses.length)}</li>
-            <li>سلامة الأدلة: {integritySummary(result.evidence)}</li>
-            {!attemptedAnalysis && <li>لم يبدأ أي تحليل بعد؛ الأرقام والنتائج تعكس البيانات المتاحة فقط.</li>}
-          </ul>
-        </section>
 
         <AnalysisRunsSection runs={completedAnalyses} />
 
