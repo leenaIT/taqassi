@@ -17,7 +17,7 @@ import { parseApacheLog } from './analysis/logParser';
 import { uploadZipForScan, type ScanApiResponse } from './scanApi';
 import { detectFileSignature } from './forensics/fileSignature';
 import { sha256, verifyHash } from './forensics/hashing';
-import { extractImageMetadata } from './forensics/imageMetadata';
+import { describeImageMetadata, extractImageMetadata } from './forensics/imageMetadata';
 
 const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'tif', 'tiff'];
 const imageSignatures = new Set(['JPEG image', 'PNG image', 'WebP image', 'TIFF image']);
@@ -157,9 +157,7 @@ async function analyzeEvidenceContent(evidence: Evidence): Promise<EvidenceAnaly
   if (kind === 'image') {
     if (detectedType && imageSignatures.has(detectedType)) {
       const metadata = (await extractImageMetadata(file)) ?? undefined;
-      const metadataStatus = metadata
-        ? `تم استخراج وسوم EXIF النصية الشائعة من ${detectedType}.`
-        : `لم تُعثر على وسوم EXIF مدعومة في ${detectedType} أو تعذر قراءتها.`;
+      const metadataStatus = describeImageMetadata(metadata, detectedType);
       return {
         findings: [],
         metadata,

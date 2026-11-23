@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { registerCase, runEvidenceAnalysis } from './caseWorkspace';
 import { createDemoFiles } from './demo';
 
+function pngWithoutExif(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(45);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  view.setUint32(8, 13, false);
+  bytes.set([73, 72, 68, 82], 12);
+  view.setUint32(16, width, false);
+  view.setUint32(20, height, false);
+  bytes.set([73, 69, 78, 68], 37);
+  return bytes;
+}
+
 describe('case workspace', () => {
   it('registers a single file without case metadata or case actions', async () => {
     const result = await registerCase({
@@ -42,6 +54,26 @@ describe('case workspace', () => {
     expect(output.caseResult.analysisRuns).toHaveLength(1);
     expect(output.caseResult.evidence[1].analyzedAt).toBeUndefined();
     expect(output.caseResult.actions?.some((action) => action.kind === 'analysis-completed')).toBe(true);
+  });
+
+  it('shows PNG dimensions without EXIF while preserving signature and hash verification', async () => {
+    const result = await registerCase({
+      caseReference: 'IMAGE-NO-EXIF',
+      files: [new File([pngWithoutExif(640, 480).slice().buffer as ArrayBuffer], 'photo.png', { type: 'image/png' })],
+    });
+    const beforeHash = result.evidence[0].preAnalysisHash?.sha256;
+    const output = await runEvidenceAnalysis(result, result.evidence[0].id);
+
+    expect(output.error).toBeUndefined();
+    expect(output.caseResult.evidence[0]).toMatchObject({
+      detectedType: 'PNG image',
+      extensionMatch: true,
+      integrityStatus: 'verified',
+      metadata: { imageWidth: 640, imageHeight: 480 },
+      metadataStatus: expect.stringContaining('لا تتوفر وسوم EXIF أخرى مدعومة'),
+    });
+    expect(output.caseResult.evidence[0].preAnalysisHash?.sha256).toBe(beforeHash);
+    expect(output.caseResult.evidence[0].postAnalysisHash?.sha256).toBe(beforeHash);
   });
 
   it('produces log indicators from the bundled demo only after the visitor starts that analysis', async () => {

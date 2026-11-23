@@ -106,6 +106,40 @@ describe('demo workspace', () => {
     expect(html).not.toContain('demo-file-card');
   });
 
+  it('shows available camera, dimension, exposure, and GPS metadata on the evidence card', () => {
+    const result = demoCase();
+    result.isDemo = false;
+    result.evidence[0] = {
+      ...result.evidence[0],
+      detectedType: 'PNG image',
+      metadataStatus: 'تم استخراج أبعاد الصورة المتاحة ووسوم EXIF المدعومة.',
+      metadata: {
+        cameraMake: 'Canon',
+        cameraModel: 'Model-X',
+        dateTimeOriginal: '2026:11:23 12:00:00',
+        imageWidth: 1920,
+        imageHeight: 1080,
+        iso: 200,
+        aperture: 'f/2.8',
+        exposureTime: '1/250 s',
+        gpsLatitude: '37.500000',
+        gpsLongitude: '-122.250000',
+      },
+    };
+
+    const html = renderResults(result, '/case?section=evidence');
+
+    expect(html).toContain('الشركة المصنّعة');
+    expect(html).toContain('العرض (بكسل)');
+    expect(html).toContain('الارتفاع (بكسل)');
+    expect(html).toContain('حساسية ISO');
+    expect(html).toContain('فتحة العدسة');
+    expect(html).toContain('زمن التعريض');
+    expect(html).toContain('خط العرض (GPS)');
+    expect(html).toContain('خط الطول (GPS)');
+    expect(html).toContain('-122.250000');
+  });
+
   it('shows the single-file analysis workspace without case navigation or metadata', () => {
     const result = demoCase();
     result.isDemo = false;

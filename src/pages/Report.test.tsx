@@ -82,7 +82,18 @@ function caseResult(): CaseResult {
         detectedType: 'JPEG image',
         extensionMatch: false,
         metadataStatus: 'تم استخراج وسوم EXIF.',
-        metadata: { gpsLatitude: 'موقع توضيحي', cameraModel: 'كاميرا اختبار' },
+        metadata: {
+          cameraMake: 'Canon',
+          cameraModel: 'Model-X',
+          dateTimeOriginal: '2026:11:23 12:00:00',
+          imageWidth: 1920,
+          imageHeight: 1080,
+          iso: 200,
+          aperture: 'f/2.8',
+          exposureTime: '1/250 s',
+          gpsLatitude: '37.500000',
+          gpsLongitude: '-122.250000',
+        },
       }),
     ],
     findings: [
@@ -172,6 +183,20 @@ describe('digital evidence report', () => {
     expect(html).toContain('مطابقة الامتداد');
     expect(html).toContain('Apache log');
     expect(html).toContain('لا يوجد توقيع مدعوم');
+    expect(html).toContain('الشركة المصنّعة');
+    expect(html).toContain('Canon');
+    expect(html).toContain('العرض (بكسل)');
+    expect(html).toContain('1920');
+    expect(html).toContain('الارتفاع (بكسل)');
+    expect(html).toContain('1080');
+    expect(html).toContain('حساسية ISO');
+    expect(html).toContain('200');
+    expect(html).toContain('فتحة العدسة');
+    expect(html).toContain('f/2.8');
+    expect(html).toContain('زمن التعريض');
+    expect(html).toContain('1/250 s');
+    expect(html).toContain('خط الطول (GPS)');
+    expect(html).toContain('-122.250000');
     expect(html).toContain('متوافق');
     expect(html).toContain('غير متوافق');
     expect(html).toContain('غير حاسمة');

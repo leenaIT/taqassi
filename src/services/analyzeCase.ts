@@ -3,7 +3,7 @@ import { analyzeLog } from './analysis/logRules';
 import { scanPython } from './analysis/codeRules';
 import { detectFileSignature } from './forensics/fileSignature';
 import { sha256, verifyHash } from './forensics/hashing';
-import { extractImageMetadata } from './forensics/imageMetadata';
+import { describeImageMetadata, extractImageMetadata } from './forensics/imageMetadata';
 import { parseApacheLog } from './analysis/logParser';
 
 async function captureHash(file: File): Promise<HashSnapshot | undefined> {
@@ -59,11 +59,10 @@ export async function analyzeCase(input: AnalyzeCaseInput): Promise<CaseResult> 
       item.detectedType = signature.detectedType;
       item.extensionMatch = signature.extensionMatch;
       if (kind === 'image') {
-        if (['JPEG image', 'PNG image', 'WebP image', 'TIFF image'].includes(signature.detectedType ?? '')) {
+        const detectedType = signature.detectedType;
+        if (detectedType && ['JPEG image', 'PNG image', 'WebP image', 'TIFF image'].includes(detectedType)) {
           item.metadata = (await extractImageMetadata(file)) ?? undefined;
-          item.metadataStatus = item.metadata
-            ? `تم استخراج وسوم EXIF النصية الشائعة من ${signature.detectedType}.`
-            : `لم تُعثر على وسوم EXIF مدعومة في ${signature.detectedType} أو تعذر قراءتها.`;
+          item.metadataStatus = describeImageMetadata(item.metadata, detectedType);
         } else {
           item.metadataStatus = signature.detectedType
             ? 'لم يُنفّذ استخراج EXIF لهذه الصيغة.'
