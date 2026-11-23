@@ -98,7 +98,7 @@ export default function Intake() {
           <h1>{isSingleFile ? 'اختر ملفًا للتحليل' : 'ابدأ التحقيق'}</h1>
           <p>{isSingleFile
             ? 'ارفع ملفًا واحدًا فقط. لن يبدأ التحليل حتى تختار تشغيله يدويًا.'
-            : 'سجّل القضية وأضف الأدلة أولًا. لن يبدأ أي تحليل حتى تختار الأداة المناسبة داخل مساحة القضية.'}</p>
+            : 'سجّل تفاصيل القضية وأضف الأدلة.'}</p>
         </div>
       </header>
       {!isSingleFile && <section className="demo-banner" aria-labelledby="demo-banner-title">

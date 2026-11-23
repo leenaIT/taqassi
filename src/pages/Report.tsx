@@ -215,6 +215,219 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
   );
 }
 
+const imageMetadataKeys = [
+  'cameraMake',
+  'cameraModel',
+  'dateTimeOriginal',
+  'dateTime',
+  'iso',
+  'aperture',
+  'exposureTime',
+] as const;
+
+function availableMetadataValue(value: unknown): value is string | number {
+  return (typeof value === 'string' && value.trim().length > 0)
+    || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function validCoordinate(value: unknown, minimum: number, maximum: number): value is string | number {
+  if (!availableMetadataValue(value)) return false;
+  const coordinate = Number(value);
+  return Number.isFinite(coordinate) && coordinate >= minimum && coordinate <= maximum;
+}
+
+function imageMetadataEntries(item: Evidence): Array<[string, string | number]> {
+  const metadata = item.metadata ?? {};
+  const entries = imageMetadataKeys.flatMap((key) => {
+    const value = metadata[key];
+    return availableMetadataValue(value) ? [[key, value] as [string, string | number]] : [];
+  });
+  const latitude = metadata.gpsLatitude;
+  const longitude = metadata.gpsLongitude;
+  if (validCoordinate(latitude, -90, 90) && validCoordinate(longitude, -180, 180)) {
+    entries.push(['gpsLatitude', latitude], ['gpsLongitude', longitude]);
+  }
+  return entries;
+}
+
+function exifUnavailableMessage(item: Evidence): string {
+  if (!item.metadataStatus && !item.analyzedAt) return 'لم يُجر استخراج البيانات الوصفية بعد.';
+  if (item.metadataStatus?.includes('لا تتوفر وسوم EXIF أخرى')) return 'لا تتوفر بيانات EXIF أخرى مدعومة.';
+  if (item.metadataStatus?.includes('لم يُنفّذ استخراج EXIF')) return 'لم يُنفّذ استخراج EXIF لهذه الصيغة.';
+  if (item.metadataStatus?.includes('لم تُعثر على وسوم EXIF')) return 'لم تُعثر على بيانات EXIF مدعومة أو تعذرت قراءتها.';
+  if (item.error || item.metadataStatus?.includes('تعذر')) return 'تعذر قراءة بيانات EXIF.';
+  return 'لم تُعثر على بيانات EXIF مدعومة.';
+}
+
+function imageDimension(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) return null;
+  return String(value);
+}
+
+function ImageInformationSection({ evidence }: { evidence: Evidence[] }) {
+  return (
+    <section className="report-section" aria-labelledby="image-information-title">
+      <h3 id="image-information-title">معلومات الصورة</h3>
+      <div className="report-evidence-info-list">
+        {evidence.map((item) => {
+          const width = imageDimension(item.metadata?.imageWidth);
+          const height = imageDimension(item.metadata?.imageHeight);
+          const dimensions = width || height
+            ? `${width ?? '—'} × ${height ?? '—'} بكسل`
+            : 'غير متاح';
+          return (
+            <article className="report-evidence-info-card" key={item.id}>
+              <header><h4><bdi dir="auto">{item.filename}</bdi></h4></header>
+              <dl>
+                <div><dt>نوع الملف الفعلي</dt><dd>{item.detectedType ?? 'غير متاح'}</dd></div>
+                <div><dt>الحجم</dt><dd><bdi dir="ltr">{formatSize(item.size)}</bdi></dd></div>
+                <div><dt>الأبعاد</dt><dd>{dimensions}</dd></div>
+                <div><dt>مطابقة الامتداد</dt><dd>{extensionMatchLabel(item.extensionMatch)}</dd></div>
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ImageExifSection({ evidence }: { evidence: Evidence[] }) {
+  return (
+    <section className="report-section" aria-labelledby="image-exif-title">
+      <h3 id="image-exif-title">بيانات EXIF</h3>
+      <div className="report-evidence-info-list">
+        {evidence.map((item) => {
+          const metadata = imageMetadataEntries(item);
+          return (
+            <article className="report-evidence-info-card" key={item.id}>
+              <header><h4><bdi dir="auto">{item.filename}</bdi></h4></header>
+              {metadata.length ? (
+                <dl className="report-metadata-grid">
+                  {metadata.map(([key, value]) => (
+                    <div key={key}>
+                      <dt>{metadataLabel(key)}</dt>
+                      <dd dir="auto">{String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : <p className="report-empty">{exifUnavailableMessage(item)}</p>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ImageIntegritySection({ evidence }: { evidence: Evidence[] }) {
+  return (
+    <section className="report-section" aria-labelledby="image-integrity-title">
+      <h3 id="image-integrity-title">سلامة الدليل</h3>
+      <div className="report-evidence-info-list">
+        {evidence.map((item) => {
+          const before = item.preAnalysisHash?.sha256;
+          const after = item.postAnalysisHash?.sha256;
+          const hashesMatch = before && after && before === after;
+          return (
+            <article className="report-evidence-info-card" key={item.id}>
+              <header><h4><bdi dir="auto">{item.filename}</bdi></h4></header>
+              <dl>
+                <div>
+                  <dt>نتيجة التحقق</dt>
+                  <dd>{integrityLabels[item.integrityStatus].title}</dd>
+                </div>
+                {item.hashVerification && item.expectedHash && (
+                  <div>
+                    <dt>مطابقة البصمة المرجعية</dt>
+                    <dd>{referenceLabels[item.hashVerification]}</dd>
+                  </div>
+                )}
+                {hashesMatch ? (
+                  <div className="image-full-hash">
+                    <dt>بصمة SHA-256 الكاملة</dt>
+                    <dd><code dir="ltr">{before}</code></dd>
+                  </div>
+                ) : (
+                  <>
+                    {before && <div className="image-full-hash"><dt>SHA-256 قبل التحليل</dt><dd><code dir="ltr">{before}</code></dd></div>}
+                    {after && <div className="image-full-hash"><dt>SHA-256 بعد التحليل</dt><dd><code dir="ltr">{after}</code></dd></div>}
+                    {!before && !after && <div><dt>بصمة SHA-256</dt><dd>غير متاحة</dd></div>}
+                  </>
+                )}
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ImageAnalysisNotes() {
+  return (
+    <section className="report-section" aria-labelledby="image-analysis-notes-title">
+      <h3 id="image-analysis-notes-title">ملاحظات التحليل</h3>
+      <p>يقتصر الفحص على البيانات الوصفية التي أمكن استخراجها؛ ولا يشمل تحليل المحتوى المرئي أو اكتشاف البرمجيات الضارة.</p>
+    </section>
+  );
+}
+
+function ImageTechnicalAppendix({
+  evidence,
+  runs,
+  actions,
+}: {
+  evidence: Evidence[];
+  runs: CaseAnalysisRun[];
+  actions: CaseResult['actions'];
+}) {
+  const evidenceIds = new Set(evidence.map((item) => item.id));
+  const relevantRuns = runs
+    .filter((run) => evidenceIds.has(run.evidenceId))
+    .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
+  const relevantActions = (actions ?? []).filter((action) => !action.evidenceId || evidenceIds.has(action.evidenceId));
+  const hasTimestamps = evidence.some((item) =>
+    item.addedAt || item.analyzedAt || item.preAnalysisHash?.calculatedAt || item.postAnalysisHash?.calculatedAt);
+  if (!hasTimestamps && !relevantRuns.length && !relevantActions.length) return null;
+
+  return (
+    <section className="report-appendix" aria-labelledby="image-technical-appendix-title">
+      <h3 id="image-technical-appendix-title">ملحق تقني</h3>
+      {hasTimestamps && (
+        <section className="report-section" aria-labelledby="image-timestamps-title">
+          <h3 id="image-timestamps-title">التوقيتات المسجلة</h3>
+          {evidence.map((item) => (
+            <article className="report-appendix-item" key={item.id}>
+              <h4><bdi>{item.filename}</bdi></h4>
+              <dl className="report-hash-grid">
+                {item.addedAt && <div><dt>وقت إضافة الدليل</dt><dd><time dateTime={item.addedAt}>{new Date(item.addedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd></div>}
+                {item.preAnalysisHash?.calculatedAt && <div><dt>وقت حساب البصمة قبل التحليل</dt><dd><time dateTime={item.preAnalysisHash.calculatedAt}>{new Date(item.preAnalysisHash.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd></div>}
+                {item.analyzedAt && !relevantRuns.some((run) => run.evidenceId === item.id && run.completedAt) && <div><dt>وقت اكتمال التحليل</dt><dd><time dateTime={item.analyzedAt}>{new Date(item.analyzedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd></div>}
+                {item.postAnalysisHash?.calculatedAt && <div><dt>وقت حساب البصمة بعد التحليل</dt><dd><time dateTime={item.postAnalysisHash.calculatedAt}>{new Date(item.postAnalysisHash.calculatedAt).toLocaleString('ar-SA-u-nu-latn')}</time></dd></div>}
+              </dl>
+            </article>
+          ))}
+          {relevantRuns.length > 0 && (
+            <ol className="report-actions-list">
+              {relevantRuns.map((run) => {
+                const item = evidence.find((entry) => entry.id === run.evidenceId);
+                return (
+                  <li key={run.id}>
+                    <span>{run.status === 'completed' ? 'اكتمل' : run.status === 'failed' ? 'فشل' : 'جارٍ'} تحليل {item?.filename ?? 'الصورة'}.</span>
+                    <time dateTime={run.completedAt ?? run.startedAt}>{new Date(run.completedAt ?? run.startedAt).toLocaleString('ar-SA-u-nu-latn')}</time>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
+      <CaseActionsSection actions={relevantActions} />
+    </section>
+  );
+}
+
 function CaseActionsSection({ actions }: { actions: CaseResult['actions'] }) {
   if (!actions?.length) return null;
   return (
@@ -258,6 +471,7 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
     actions: (originalCase.actions ?? []).filter((action) => action.evidenceId && analysisEvidenceIds.includes(action.evidenceId)),
   } : caseResult;
   const isFileReport = Boolean(evidenceId || result.isSingleFile);
+  const isImageReport = result.evidence.length > 0 && result.evidence.every((item) => item.kind === 'image');
   const summary = buildReportSummary(result);
   const findingCount = result.findings.length;
   const latestRuns = latestCompletedAnalysisRuns(result.analysisRuns ?? []);
@@ -293,12 +507,12 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
   return (
     <div className={`page-shell report-page${embedded ? ' report-embedded' : ''}`}>
       <header className="page-heading report-toolbar no-print">
-        <h1>معاينة تقرير {isFileReport ? 'الملف' : 'القضية'}</h1>
+        <h1>معاينة تقرير {isImageReport ? 'الصورة' : isFileReport ? 'الملف' : 'القضية'}</h1>
         <button type="button" className="button button-primary" onClick={printReport}>
           حفظ التقرير PDF <span aria-hidden="true">↗</span>
         </button>
       </header>
-      {!isFileReport && <details className="disclosure report-notes no-print">
+      {!isFileReport && !isImageReport && <details className="disclosure report-notes no-print">
         <summary>ملاحظات المحلل <small>اختياري</small></summary>
         <div className="disclosure-body">
           <label className="field">
@@ -318,10 +532,10 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
         <header className="report-header">
           <div>
             <img className="report-logo" src={taqassiLogo} alt="تقصّي، TAQASSI" />
-            <h2 id="report-title">{isFileReport ? 'تقرير تحليل ملف رقمي' : 'تقرير فحص الأدلة الرقمية'}</h2>
+            <h2 id="report-title">{isImageReport ? 'تقرير تحليل الصورة' : isFileReport ? 'تقرير تحليل ملف رقمي' : 'تقرير فحص الأدلة الرقمية'}</h2>
           </div>
           <dl className="report-header-meta">
-            {!isFileReport && <>
+            {!isFileReport && !isImageReport && <>
               <div><dt>القضية</dt><dd><bdi>{result.caseName || result.caseReference}</bdi></dd></div>
               <div><dt>المرجع</dt><dd><bdi>{result.caseReference}</bdi></dd></div>
               <div><dt>المحلل</dt><dd><bdi>{result.analystName || 'غير محدد'}</bdi></dd></div>
@@ -332,8 +546,44 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
             </div>
           </dl>
         </header>
-        {!isFileReport && result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
+        {!isFileReport && !isImageReport && result.caseDescription && <p className="report-description">{result.caseDescription}</p>}
 
+        {isImageReport ? (
+          <>
+            <ImageInformationSection evidence={result.evidence} />
+            <ImageExifSection evidence={result.evidence} />
+            <ImageIntegritySection evidence={result.evidence} />
+            <ImageAnalysisNotes />
+            {result.findings.length > 0 && (
+              <section className="report-section" aria-labelledby="image-findings-title">
+                <h3 id="image-findings-title">المؤشرات</h3>
+                <ul className="report-recommendations">
+                  {summary.orderedFindings.map((finding) => (
+                    <li key={finding.id}>
+                      <strong>{finding.title}</strong>
+                      <p>{finding.interpretation}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {summary.recommendations.length > 0 && (
+              <section className="report-section" aria-labelledby="image-recommendations-title">
+                <h3 id="image-recommendations-title">التوصيات</h3>
+                <ul className="report-recommendations">
+                  {summary.recommendations.map((item) => (
+                    <li key={`${item.ruleId}-${item.recommendation}`}>{item.recommendation}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <ImageTechnicalAppendix
+              evidence={result.evidence}
+              runs={result.analysisRuns ?? []}
+              actions={result.actions}
+            />
+          </>
+        ) : <>
         <section className="report-section" aria-labelledby="report-summary-title">
           <h3 id="report-summary-title">ملخص التحليل</h3>
           <dl className="report-summary-grid">
@@ -497,6 +747,7 @@ export default function Report({ embedded = false, evidenceId, analysisEvidenceI
             <p className="notes-content" dir="auto">{result.analystNotes || 'لم تُضف ملاحظات.'}</p>
           </section>}
         </section>
+        </>}
       </article>
       {!evidenceId && <div className="page-actions no-print">
         <Link

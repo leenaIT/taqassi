@@ -284,6 +284,7 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .report-evidence-info-card > dl > div { min-width: 0; display: grid; align-content: start; gap: 2px; overflow-wrap: anywhere; }
 .report-evidence-info-card dd { font-size: 11px; }
 .report-evidence-info-card dd small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+.image-full-hash dd code { display: block; direction: ltr; text-align: left; font: 10px var(--mono); overflow-wrap: anywhere; }
 .report-table-wrap { max-width: 100%; overflow-x: auto; }
 .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
 .report-table th, .report-table td { padding: 7px 6px; border: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }

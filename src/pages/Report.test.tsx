@@ -438,6 +438,102 @@ describe('digital evidence report', () => {
     expect(html).toContain('حدث الفحص الأحدث محفوظ.');
   });
 
+  it('renders an image-specific report with metadata and integrity in the main report', () => {
+    const result = caseResult();
+    const image = result.evidence.find((item) => item.id === 'ev-image')!;
+    result.evidence = [{
+      ...image,
+      preAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-23T12:00:00.000Z' },
+      postAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-23T12:00:01.000Z' },
+      integrityStatus: 'verified',
+      hashVerification: 'match',
+      expectedHash: 'b'.repeat(64),
+    }];
+    result.findings = [];
+    result.analysisRuns = [{
+      id: 'analysis-image',
+      evidenceId: 'ev-image',
+      kind: 'image-metadata',
+      status: 'completed',
+      startedAt: '2026-11-23T12:00:00.000Z',
+      completedAt: '2026-11-23T12:00:01.000Z',
+    }];
+    result.codeSecurityScans = [];
+    result.actions = [{
+      id: 'image-action',
+      kind: 'analysis-completed',
+      evidenceId: 'ev-image',
+      timestamp: '2026-11-23T12:00:01.000Z',
+      description: 'اكتمل استخراج بيانات الصورة.',
+    }];
+    result.limitations = ['ربط النتائج بضوابط NCA ECC استرشادي.'];
+
+    const html = renderReport(result);
+    const sectionPositions = [
+      html.indexOf('id="image-information-title"'),
+      html.indexOf('id="image-exif-title"'),
+      html.indexOf('id="image-integrity-title"'),
+      html.indexOf('id="image-analysis-notes-title"'),
+    ];
+
+    expect(html).toContain('تقرير تحليل الصورة');
+    expect(sectionPositions.every((position) => position >= 0)).toBe(true);
+    expect(sectionPositions).toEqual([...sectionPositions].sort((left, right) => left - right));
+    expect(html).toContain('نوع الملف الفعلي');
+    expect(html).toContain('JPEG image');
+    expect(html).toContain('1920 × 1080 بكسل');
+    expect(html).toContain('مطابقة الامتداد');
+    expect(html).toContain('الشركة المصنّعة');
+    expect(html).toContain('تاريخ الالتقاط');
+    expect(html).toContain('حساسية ISO');
+    expect(html).toContain('خط العرض (GPS)');
+    expect(html).toContain('خط الطول (GPS)');
+    expect(html.match(/Canon/g)).toHaveLength(1);
+    expect(html).toContain('سلامة الدليل متحققة');
+    expect(html).toContain('مطابقة البصمة المرجعية');
+    expect(html).toContain('b'.repeat(64));
+    expect(html).toContain('لا يشمل تحليل المحتوى المرئي');
+    expect(html).not.toContain('ملخص التحليل');
+    expect(html).not.toContain('مؤشرات فحص أمان الكود');
+    expect(html).not.toContain('NCA ECC');
+    expect(html).not.toContain('id="report-findings-title"');
+    expect(html).not.toContain('id="report-recommendations-title"');
+    expect(html).not.toContain('id="report-exif-title"');
+    expect(html).not.toContain('عدد الملفات المفحوصة');
+    expect(html).toContain('ملحق تقني');
+    expect(html).toContain('اكتمل تحليل photo.jpg.');
+    expect(html).toContain('2026-11-23T12:00:01.000Z');
+    expect(html).toContain('اكتمل استخراج بيانات الصورة.');
+  });
+
+  it('does not invent image metadata when dimensions and EXIF are unavailable', () => {
+    const result = caseResult();
+    result.evidence = [evidence({
+      id: 'ev-image-no-exif',
+      filename: 'unknown.png',
+      kind: 'image',
+      detectedType: 'PNG image',
+      extensionMatch: null,
+      integrityStatus: 'unverified',
+      metadataStatus: 'لم تُعثر على وسوم EXIF مدعومة في PNG image أو تعذر قراءتها.',
+      analyzedAt: undefined,
+    })];
+    result.findings = [];
+    result.analysisRuns = [];
+    result.codeSecurityScans = [];
+    result.actions = [];
+
+    const html = renderReport(result);
+
+    expect(html).toContain('الأبعاد</dt><dd>غير متاح</dd>');
+    expect(html).toContain('مطابقة الامتداد</dt><dd>غير حاسمة</dd>');
+    expect(html).toContain('لم تُعثر على بيانات EXIF مدعومة أو تعذرت قراءتها.');
+    expect(html).toContain('بصمة SHA-256</dt><dd>غير متاحة</dd>');
+    expect(html).not.toContain('حساسية ISO');
+    expect(html).not.toContain('خط العرض (GPS)');
+    expect(html).not.toContain('ملحق تقني');
+  });
+
   it('labels and limits a single-file report without case or analyst fields', () => {
     const result = caseResult();
     result.isSingleFile = true;
