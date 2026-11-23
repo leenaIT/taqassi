@@ -285,6 +285,17 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
 .report-evidence-info-card dd { font-size: 11px; }
 .report-evidence-info-card dd small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
 .image-full-hash dd code { display: block; direction: ltr; text-align: left; font: 10px var(--mono); overflow-wrap: anywhere; }
+.report-image-document { padding: clamp(18px, 3vw, 34px); }
+.report-image-document .report-section { margin-top: 14px; }
+.report-image-document .report-evidence-info-list { grid-template-columns: 1fr; gap: 8px; }
+.report-image-document .report-evidence-info-card { padding: 9px 11px; }
+.report-image-document .image-exif-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 0;
+}
+.report-image-document .image-exif-grid > div { min-width: 0; display: grid; align-content: start; gap: 3px; text-align: right; }
+.report-image-document .image-exif-grid dt { color: var(--muted); font-size: 11px; font-weight: 500; text-align: right; }
+.report-image-document .image-exif-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; }
+.report-image-document .image-full-hash dd code { font-size: 10px; }
 .report-table-wrap { max-width: 100%; overflow-x: auto; }
 .report-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
 .report-table th, .report-table td { padding: 7px 6px; border: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
@@ -426,6 +437,7 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .scan-info-grid { grid-template-columns: 1fr; }
   .compliance-report-header { flex-direction: column; }
   .report-evidence-info-list { grid-template-columns: 1fr; }
+  .report-image-document .image-exif-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }
@@ -441,6 +453,9 @@ small { color: var(--muted); font-size: .82em; font-weight: 300; }
   .case-workspace > .workspace-content { padding: 0; }
   .report-page { width: 100%; margin: 0; padding: 0; }
   .report-document { padding: 0; border-radius: 0; background: white; font-size: 10pt; }
+  .report-image-document .report-section { margin-top: 12px; }
+  .report-image-document .report-evidence-info-card { padding: 6px 8px; }
+  .report-image-document .image-exif-grid { gap: 7px 12px; }
   .compliance-page { width: 100%; margin: 0; padding: 0; }
   .compliance-report { padding: 0; border: 0; border-radius: 0; }
   .compliance-report-header { flex-direction: row; }

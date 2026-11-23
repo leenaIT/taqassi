@@ -443,6 +443,12 @@ describe('digital evidence report', () => {
     const image = result.evidence.find((item) => item.id === 'ev-image')!;
     result.evidence = [{
       ...image,
+      metadata: {
+        ...image.metadata,
+        software: 'Camera Suite',
+        userComment: 'Evidence capture',
+        gpsAltitudeMeters: 12.5,
+      },
       preAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-23T12:00:00.000Z' },
       postAnalysisHash: { sha256: 'b'.repeat(64), calculatedAt: '2026-11-23T12:00:01.000Z' },
       integrityStatus: 'verified',
@@ -473,26 +479,37 @@ describe('digital evidence report', () => {
       html.indexOf('id="image-information-title"'),
       html.indexOf('id="image-exif-title"'),
       html.indexOf('id="image-integrity-title"'),
-      html.indexOf('id="image-analysis-notes-title"'),
     ];
+    const exifSection = html.slice(
+      sectionPositions[1],
+      html.indexOf('id="image-integrity-title"'),
+    );
 
     expect(html).toContain('تقرير تحليل الصورة');
     expect(sectionPositions.every((position) => position >= 0)).toBe(true);
     expect(sectionPositions).toEqual([...sectionPositions].sort((left, right) => left - right));
+    expect(html.match(/class="report-section"/g)).toHaveLength(3);
+    expect(html).toMatch(/<time dateTime="[^"]+">\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}<\/time>/);
     expect(html).toContain('نوع الملف الفعلي');
     expect(html).toContain('JPEG image');
     expect(html).toContain('1920 × 1080 بكسل');
     expect(html).toContain('مطابقة الامتداد');
     expect(html).toContain('الشركة المصنّعة');
-    expect(html).toContain('تاريخ الالتقاط');
+    expect(exifSection).toContain('تاريخ الالتقاط');
+    expect(exifSection).toContain('2026/11/23 12:00:00');
+    expect(exifSection).not.toContain('photo.jpg');
+    expect(exifSection).toContain('<dd dir="ltr">2026/11/23 12:00:00</dd>');
+    expect(exifSection).toContain('Camera Suite');
+    expect(exifSection).toContain('Evidence capture');
+    expect(exifSection).toContain('الارتفاع عن سطح البحر');
     expect(html).toContain('حساسية ISO');
     expect(html).toContain('خط العرض (GPS)');
     expect(html).toContain('خط الطول (GPS)');
     expect(html.match(/Canon/g)).toHaveLength(1);
+    expect(html.match(/photo\.jpg/g)).toHaveLength(1);
     expect(html).toContain('سلامة الدليل متحققة');
     expect(html).toContain('مطابقة البصمة المرجعية');
     expect(html).toContain('b'.repeat(64));
-    expect(html).toContain('لا يشمل تحليل المحتوى المرئي');
     expect(html).not.toContain('ملخص التحليل');
     expect(html).not.toContain('مؤشرات فحص أمان الكود');
     expect(html).not.toContain('NCA ECC');
@@ -500,10 +517,12 @@ describe('digital evidence report', () => {
     expect(html).not.toContain('id="report-recommendations-title"');
     expect(html).not.toContain('id="report-exif-title"');
     expect(html).not.toContain('عدد الملفات المفحوصة');
-    expect(html).toContain('ملحق تقني');
-    expect(html).toContain('اكتمل تحليل photo.jpg.');
-    expect(html).toContain('2026-11-23T12:00:01.000Z');
-    expect(html).toContain('اكتمل استخراج بيانات الصورة.');
+    expect(html).not.toContain('ملاحظات التحليل');
+    expect(html).not.toContain('ملحق تقني');
+    expect(html).not.toContain('التوقيتات المسجلة');
+    expect(html).not.toContain('سجل الإجراءات داخل التطبيق');
+    expect(html).not.toContain('2026-11-23T12:00:00.000Z');
+    expect(html).not.toContain('2026-11-23T12:00:01.000Z');
   });
 
   it('does not invent image metadata when dimensions and EXIF are unavailable', () => {
