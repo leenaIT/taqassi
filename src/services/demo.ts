@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import demoImageUrl from '../assets/demo-evidence.png?inline';
+import demoImageUrl from '../assets/TAQASSI_Demo_Landscape_EXIF.jpg';
 import casesSource from '../../samples/vulnerable-project/cases.py?raw';
 import fakeTokenSource from '../../samples/vulnerable-project/fake_token.py?raw';
 import requirementsSource from '../../samples/vulnerable-project/requirements.txt?raw';
@@ -24,9 +24,10 @@ const apacheLog = `10.0.5.21 - - [18/Nov/2026:09:00:00 +0300] "GET / HTTP/1.1" 2
 10.0.5.21 - - [18/Nov/2026:09:04:20 +0300] "GET /contact HTTP/1.1" 200 512 "-" "Mozilla/5.0"`;
 
 async function demoImageFile(): Promise<File> {
-  const response = await fetch(demoImageUrl);
+  const imageUrl = new URL(demoImageUrl, typeof window === 'undefined' ? 'http://localhost/' : window.location.origin);
+  const response = await fetch(imageUrl);
   if (!response.ok) throw new Error('تعذر تحميل صورة الديمو.');
-  return new File([await response.blob()], 'evidence-photo-exif.png', { type: 'image/png' });
+  return new File([await response.blob()], 'TAQASSI_Demo_Landscape_EXIF.jpg', { type: 'image/jpeg' });
 }
 
 async function demoCodeArchive(): Promise<File> {

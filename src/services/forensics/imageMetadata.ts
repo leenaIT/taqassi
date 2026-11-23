@@ -137,6 +137,8 @@ function parseTiff(view: DataView, tiffOffset: number): Record<string, unknown> 
     0x0110: 'cameraModel',
     0x0131: 'software',
     0x0132: 'dateTime',
+    0x9003: 'dateTimeOriginal',
+    0x9004: 'dateTimeDigitized',
   });
   const imageWidth = firstNumber(findEntry(primaryEntries, 0x0100));
   const imageHeight = firstNumber(findEntry(primaryEntries, 0x0101));
@@ -146,7 +148,11 @@ function parseTiff(view: DataView, tiffOffset: number): Record<string, unknown> 
   const exifPointer = firstNumber(findEntry(primaryEntries, 0x8769));
   if (exifPointer !== undefined) {
     const exifEntries = entriesAt(tiffOffset + exifPointer);
-    addTextFields(exifEntries, { 0x9003: 'dateTimeOriginal', 0x9286: 'userComment' });
+    addTextFields(exifEntries, {
+      0x9003: 'dateTimeOriginal',
+      0x9004: 'dateTimeDigitized',
+      0x9286: 'userComment',
+    });
     const pixelWidth = firstNumber(findEntry(exifEntries, 0xa002));
     const pixelHeight = firstNumber(findEntry(exifEntries, 0xa003));
     if (validDimension(pixelWidth) && result.imageWidth === undefined) result.imageWidth = pixelWidth;

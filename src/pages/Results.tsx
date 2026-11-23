@@ -9,7 +9,7 @@ import { useCase } from '../context/CaseContext';
 import { runEvidenceAnalysis } from '../services/caseWorkspace';
 import type { AnalysisStage, CaseResult, Evidence } from '../types/analysis';
 import { integrityLabels } from '../utils/evidenceDisplay';
-import { metadataLabel } from '../utils/metadataLabels';
+import ImageMetadataGrid from '../components/ImageMetadataGrid';
 import Report from './Report';
 
 export type WorkspaceSection = 'overview' | 'evidence' | 'analysis' | 'findings' | 'report';
@@ -200,7 +200,7 @@ function FindingsSection({ caseResult }: { caseResult: CaseResult }) {
 }
 
 const demoDescriptions: Record<string, string> = {
-  'evidence-photo-exif.png': 'صورة تحتوي بيانات EXIF',
+  'TAQASSI_Demo_Landscape_EXIF.jpg': 'صورة تحتوي بيانات EXIF',
   'web-attack-scenario.log': 'سجل Apache يحتوي سيناريو هجوم',
   'vulnerable-project-sample.zip': 'مشروع كود يحتوي على ثغرات',
 };
@@ -291,7 +291,6 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
   const hasAttempted = (caseResult.analysisRuns ?? []).some((run) => run.evidenceId === evidence.id);
   const findings = caseResult.findings.filter((finding) => finding.evidenceId === evidence.id);
   const scan = caseResult.codeSecurityScans?.find((item) => item.evidenceId === evidence.id);
-  const metadata = Object.entries(evidence.metadata ?? {});
 
   return (
     <main className="demo-workspace" dir="rtl">
@@ -319,11 +318,10 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
         {evidence.kind === 'image' && (
           <section className="demo-result-section" aria-labelledby="demo-exif-title">
             <h3 id="demo-exif-title">بيانات EXIF</h3>
-            {metadata.length ? <dl className="detail-grid">
-              {metadata.map(([key, value]) => (
-                <div key={key}><dt>{metadataLabel(key)}</dt><dd dir="auto">{String(value)}</dd></div>
-              ))}
-            </dl> : <p>{evidence.metadataStatus || 'لم تُسجّل بيانات EXIF مدعومة.'}</p>}
+            <ImageMetadataGrid
+              metadata={evidence.metadata ?? {}}
+              emptyMessage={evidence.metadataStatus || 'لم تُسجّل بيانات EXIF مدعومة.'}
+            />
           </section>
         )}
         {evidence.kind !== 'image' && evidence.kind !== 'code' && (

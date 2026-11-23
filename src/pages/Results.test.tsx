@@ -40,7 +40,7 @@ function demoCase(): CaseResult {
     caseName: 'قضية تدريبية',
     caseReference: 'DEMO-001',
     evidence: [
-      evidence('ev-1', 'evidence-photo-exif.png', 'image'),
+      evidence('ev-1', 'TAQASSI_Demo_Landscape_EXIF.jpg', 'image'),
       evidence('ev-2', 'web-attack-scenario.log', 'log'),
       evidence('ev-3', 'vulnerable-project-sample.zip', 'code'),
     ],
@@ -74,7 +74,7 @@ describe('demo workspace', () => {
     const html = renderResults(demoCase(), '/case');
 
     expect((html.match(/class="demo-file-card"/g) ?? [])).toHaveLength(3);
-    expect(html).toContain('evidence-photo-exif.png');
+    expect(html).toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
     expect(html).toContain('صورة تحتوي بيانات EXIF');
     expect(html).toContain('web-attack-scenario.log');
     expect(html).toContain('سجل Apache يحتوي سيناريو هجوم');
@@ -116,6 +116,7 @@ describe('demo workspace', () => {
       metadata: {
         cameraMake: 'Canon',
         cameraModel: 'Model-X',
+        software: 'Camera Suite',
         dateTimeOriginal: '2026:11:23 12:00:00',
         imageWidth: 1920,
         imageHeight: 1080,
@@ -130,14 +131,54 @@ describe('demo workspace', () => {
     const html = renderResults(result, '/case?section=evidence');
 
     expect(html).toContain('الشركة المصنّعة');
-    expect(html).toContain('العرض (بكسل)');
-    expect(html).toContain('الارتفاع (بكسل)');
+    expect(html).toContain('أبعاد الصورة');
+    expect(html).toContain('1920 × 1080 px');
+    expect(html).toContain('2026/11/23 12:00:00');
+    expect(html).toContain('Camera Suite');
     expect(html).toContain('حساسية ISO');
     expect(html).toContain('فتحة العدسة');
     expect(html).toContain('زمن التعريض');
     expect(html).toContain('خط العرض (GPS)');
     expect(html).toContain('خط الطول (GPS)');
     expect(html).toContain('-122.250000');
+    expect(html).toContain('<dl class="image-exif-grid">');
+    expect(html).toContain('<div><dt>الشركة المصنّعة</dt><dd dir="auto">Canon</dd></div>');
+    expect(html).toContain('<div><dt>أبعاد الصورة</dt><dd dir="ltr">1920 × 1080 px</dd></div>');
+    expect(html).not.toContain('قد تتضمن البيانات موقعًا دقيقًا. راجعها قبل مشاركة التقرير.');
+  });
+
+  it('uses the shared EXIF grid on the selected demo image result', () => {
+    const result = demoCase();
+    result.analysisRuns = [{
+      id: 'image-analysis',
+      evidenceId: 'ev-1',
+      kind: 'image-metadata',
+      status: 'completed',
+      startedAt: '2026-11-23T12:00:00.000Z',
+      completedAt: '2026-11-23T12:00:01.000Z',
+    }];
+    result.evidence[0] = {
+      ...result.evidence[0],
+      metadata: {
+        cameraMake: 'Canon',
+        cameraModel: 'EOS R6',
+        dateTimeOriginal: '2026:11:20 17:35:20',
+        imageWidth: 1536,
+        imageHeight: 1024,
+        gpsLatitude: '24.713600',
+        gpsLongitude: '46.675300',
+      },
+    };
+
+    const html = renderResults(result, '/case?evidenceId=ev-1');
+
+    expect(html).toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
+    expect(html).toContain('2026/11/20 17:35:20');
+    expect(html).toContain('1536 × 1024 px');
+    expect(html).toContain('خط العرض (GPS)');
+    expect(html).toContain('خط الطول (GPS)');
+    expect(html).toContain('<dl class="image-exif-grid">');
+    expect(html).not.toContain('قد تتضمن البيانات موقعًا دقيقًا. راجعها قبل مشاركة التقرير.');
   });
 
   it('shows the single-file analysis workspace without case navigation or metadata', () => {
@@ -184,7 +225,7 @@ describe('demo workspace', () => {
     const html = renderResults(demoCase(), '/case?evidenceId=ev-2&demoView=report');
 
     expect(html).toContain('web-attack-scenario.log');
-    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
     expect(html).not.toContain('vulnerable-project-sample.zip');
     expect(html).toContain('رجوع للملفات');
     expect(html).toContain('حلّل هذا الملف');
@@ -219,7 +260,7 @@ describe('demo workspace', () => {
     expect(html).toContain('حالة التحقق:');
     expect(html).toContain('طلب إلى مسار حساس: /.env');
     expect(html).not.toContain('مؤشر من دليل آخر');
-    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
     expect(html).not.toContain('vulnerable-project-sample.zip');
   });
 
@@ -265,7 +306,7 @@ describe('demo workspace', () => {
 
     expect(html).toContain('web-attack-scenario.log');
     expect(html).toContain('طلب إلى مسار حساس: /.env');
-    expect(html).not.toContain('evidence-photo-exif.png');
+    expect(html).not.toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
     expect(html).not.toContain('مؤشر من دليل آخر');
     expect(html).not.toContain('vulnerable-project-sample.zip');
   });
@@ -289,7 +330,7 @@ describe('demo workspace', () => {
     expect(reportHtml).not.toContain('نطاق التقرير');
     expect(reportHtml).not.toContain('القضية — الأدلة التي شُغّل تحليلها');
     expect(reportHtml).toContain('web-attack-scenario.log');
-    expect(reportHtml).not.toContain('evidence-photo-exif.png');
+    expect(reportHtml).not.toContain('TAQASSI_Demo_Landscape_EXIF.jpg');
     expect(reportHtml).not.toContain('vulnerable-project-sample.zip');
   });
 });

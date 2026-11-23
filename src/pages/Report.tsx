@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import CodeSecurityReportSection from '../components/compliance/CodeSecurityReportSection';
+import ImageMetadataGrid from '../components/ImageMetadataGrid';
 import { useCase } from '../context/CaseContext';
 import {
   evidenceType,
@@ -10,6 +11,7 @@ import {
   severityLabels,
 } from '../utils/evidenceDisplay';
 import { metadataLabel } from '../utils/metadataLabels';
+import { imageDimensionsValue, imageMetadataFields } from '../utils/imageMetadataDisplay';
 import { buildReportSummary } from '../utils/reportSummary';
 import {
   latestCompletedAnalysisRuns,
@@ -221,57 +223,6 @@ function ExifAppendix({ evidence }: { evidence: Evidence[] }) {
   );
 }
 
-const imageMetadataKeys = [
-  'cameraMake',
-  'cameraModel',
-  'software',
-  'dateTimeOriginal',
-  'dateTime',
-  'iso',
-  'aperture',
-  'exposureTime',
-  'userComment',
-  'gpsAltitudeMeters',
-] as const;
-
-function availableMetadataValue(value: unknown): value is string | number {
-  return (typeof value === 'string' && value.trim().length > 0)
-    || (typeof value === 'number' && Number.isFinite(value));
-}
-
-function validCoordinate(value: unknown, minimum: number, maximum: number): value is string | number {
-  if (!availableMetadataValue(value)) return false;
-  const coordinate = Number(value);
-  return Number.isFinite(coordinate) && coordinate >= minimum && coordinate <= maximum;
-}
-
-function imageMetadataEntries(item: Evidence): Array<[string, string | number]> {
-  const metadata = item.metadata ?? {};
-  const entries = imageMetadataKeys.flatMap((key) => {
-    const value = metadata[key];
-    return availableMetadataValue(value) ? [[key, value] as [string, string | number]] : [];
-  });
-  const latitude = metadata.gpsLatitude;
-  const longitude = metadata.gpsLongitude;
-  if (validCoordinate(latitude, -90, 90) && validCoordinate(longitude, -180, 180)) {
-    entries.push(['gpsLatitude', latitude], ['gpsLongitude', longitude]);
-  }
-  return entries;
-}
-
-function formatImageMetadataValue(key: string, value: string | number): string {
-  const text = String(value);
-  if (key !== 'dateTimeOriginal' && key !== 'dateTime') return text;
-  const dateParts = /^(\d{4})[-/:](\d{2})[-/:](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(text);
-  return dateParts ? `${dateParts[1]}/${dateParts[2]}/${dateParts[3]} ${dateParts[4]}:${dateParts[5]}:${dateParts[6]}` : text;
-}
-
-function imageMetadataDirection(key: string): 'ltr' | 'auto' {
-  return ['dateTimeOriginal', 'dateTime', 'iso', 'aperture', 'exposureTime', 'gpsLatitude', 'gpsLongitude', 'gpsAltitudeMeters'].includes(key)
-    ? 'ltr'
-    : 'auto';
-}
-
 function exifUnavailableMessage(item: Evidence): string {
   if (!item.metadataStatus && !item.analyzedAt) return 'لم يُجر استخراج البيانات الوصفية بعد.';
   if (item.metadataStatus?.includes('لا تتوفر وسوم EXIF أخرى')) return 'لا تتوفر بيانات EXIF أخرى مدعومة.';
@@ -281,29 +232,20 @@ function exifUnavailableMessage(item: Evidence): string {
   return 'لم تُعثر على بيانات EXIF مدعومة.';
 }
 
-function imageDimension(value: unknown): string | null {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) return null;
-  return String(value);
-}
-
 function ImageInformationSection({ evidence }: { evidence: Evidence[] }) {
   return (
     <section className="report-section" aria-labelledby="image-information-title">
       <h3 id="image-information-title">معلومات الصورة</h3>
       <div className="report-evidence-info-list">
         {evidence.map((item) => {
-          const width = imageDimension(item.metadata?.imageWidth);
-          const height = imageDimension(item.metadata?.imageHeight);
-          const dimensions = width || height
-            ? `${width ?? '—'} × ${height ?? '—'} بكسل`
-            : 'غير متاح';
+          const dimensions = imageDimensionsValue(item.metadata ?? {});
           return (
             <article className="report-evidence-info-card" key={item.id}>
               <header><h4><bdi dir="auto">{item.filename}</bdi></h4></header>
               <dl>
                 <div><dt>نوع الملف الفعلي</dt><dd>{item.detectedType ?? 'غير متاح'}</dd></div>
                 <div><dt>الحجم</dt><dd><bdi dir="ltr">{formatSize(item.size)}</bdi></dd></div>
-                <div><dt>الأبعاد</dt><dd>{dimensions}</dd></div>
+                {dimensions && <div><dt>أبعاد الصورة</dt><dd dir="ltr">{dimensions}</dd></div>}
                 <div><dt>مطابقة الامتداد</dt><dd>{extensionMatchLabel(item.extensionMatch)}</dd></div>
               </dl>
             </article>
@@ -320,18 +262,11 @@ function ImageExifSection({ evidence }: { evidence: Evidence[] }) {
       <h3 id="image-exif-title">بيانات EXIF</h3>
       <div className="report-evidence-info-list">
         {evidence.map((item) => {
-          const metadata = imageMetadataEntries(item);
+          const metadata = imageMetadataFields(item.metadata ?? {});
           return (
             <article className="report-evidence-info-card" key={item.id}>
               {metadata.length ? (
-                <dl className="image-exif-grid">
-                  {metadata.map(([key, value]) => (
-                    <div key={key}>
-                      <dt>{metadataLabel(key)}</dt>
-                      <dd dir={imageMetadataDirection(key)}>{formatImageMetadataValue(key, value)}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <ImageMetadataGrid metadata={item.metadata ?? {}} includeDimensions={false} />
               ) : <p className="report-empty">{exifUnavailableMessage(item)}</p>}
             </article>
           );

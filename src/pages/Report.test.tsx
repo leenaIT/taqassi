@@ -492,11 +492,12 @@ describe('digital evidence report', () => {
     expect(html).toMatch(/<time dateTime="[^"]+">\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}<\/time>/);
     expect(html).toContain('نوع الملف الفعلي');
     expect(html).toContain('JPEG image');
-    expect(html).toContain('1920 × 1080 بكسل');
+    expect(html).toContain('1920 × 1080 px');
     expect(html).toContain('مطابقة الامتداد');
     expect(html).toContain('الشركة المصنّعة');
     expect(exifSection).toContain('تاريخ الالتقاط');
     expect(exifSection).toContain('2026/11/23 12:00:00');
+    expect(exifSection).not.toContain('أبعاد الصورة');
     expect(exifSection).not.toContain('photo.jpg');
     expect(exifSection).toContain('<dd dir="ltr">2026/11/23 12:00:00</dd>');
     expect(exifSection).toContain('Camera Suite');
@@ -523,6 +524,7 @@ describe('digital evidence report', () => {
     expect(html).not.toContain('سجل الإجراءات داخل التطبيق');
     expect(html).not.toContain('2026-11-23T12:00:00.000Z');
     expect(html).not.toContain('2026-11-23T12:00:01.000Z');
+    expect(html).not.toContain('قد تتضمن البيانات موقعًا دقيقًا');
   });
 
   it('does not invent image metadata when dimensions and EXIF are unavailable', () => {
@@ -544,7 +546,7 @@ describe('digital evidence report', () => {
 
     const html = renderReport(result);
 
-    expect(html).toContain('الأبعاد</dt><dd>غير متاح</dd>');
+    expect(html).not.toContain('<dt>أبعاد الصورة</dt>');
     expect(html).toContain('مطابقة الامتداد</dt><dd>غير حاسمة</dd>');
     expect(html).toContain('لم تُعثر على بيانات EXIF مدعومة أو تعذرت قراءتها.');
     expect(html).toContain('بصمة SHA-256</dt><dd>غير متاحة</dd>');

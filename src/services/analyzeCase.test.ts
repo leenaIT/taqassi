@@ -1,10 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyzeCase } from './analyzeCase';
 import { registerCase } from './caseWorkspace';
 import { createDemoFiles } from './demo';
 import { sha256 } from './forensics/hashing';
 
 describe('case analysis integration', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('hashes empty files and records empty text as having no parsed log lines', async () => {
     const result = await analyzeCase({ caseReference: 'EMPTY', files: [new File([], 'empty.log')] });
     expect(result.evidence[0]).toMatchObject({
@@ -89,6 +92,10 @@ describe('case analysis integration', () => {
   });
 
   it('registers bundled demo evidence without automatically running analysis', async () => {
+    const imageBytes = await readFile(new URL('../assets/TAQASSI_Demo_Landscape_EXIF.jpg', import.meta.url));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(imageBytes, {
+      headers: { 'Content-Type': 'image/jpeg' },
+    })));
     const files = await createDemoFiles();
     const demo = await registerCase({
       caseReference: 'DEMO-001',
@@ -99,7 +106,7 @@ describe('case analysis integration', () => {
     });
     expect(demo.isDemo).toBe(true);
     expect(demo.evidence.map((item) => item.filename)).toEqual([
-      'evidence-photo-exif.png', 'web-attack-scenario.log', 'vulnerable-project-sample.zip',
+      'TAQASSI_Demo_Landscape_EXIF.jpg', 'web-attack-scenario.log', 'vulnerable-project-sample.zip',
     ]);
     expect(demo.findings).toEqual([]);
     expect(demo.analysisRuns).toEqual([]);

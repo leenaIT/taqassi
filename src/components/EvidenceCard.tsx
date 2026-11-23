@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Evidence, HashSnapshot } from '../types/analysis';
 import { evidenceType, formatSize, integrityLabels, referenceLabels } from '../utils/evidenceDisplay';
-import { metadataLabel } from '../utils/metadataLabels';
+import ImageMetadataGrid from './ImageMetadataGrid';
 
 function HashDetail({ label, snapshot, reference }: { label: string; snapshot?: HashSnapshot; reference?: string }) {
   const [copyStatus, setCopyStatus] = useState('');
@@ -31,7 +31,6 @@ function HashDetail({ label, snapshot, reference }: { label: string; snapshot?: 
 }
 
 export default function EvidenceCard({ evidence, findingCount }: { evidence: Evidence; findingCount: number }) {
-  const metadata = Object.entries(evidence.metadata ?? {});
   const integrity = integrityLabels[evidence.integrityStatus];
   return (
     <article className="panel evidence-card">
@@ -67,12 +66,7 @@ export default function EvidenceCard({ evidence, findingCount }: { evidence: Evi
           <summary>بيانات الصورة <bdi>EXIF</bdi></summary>
           <div className="disclosure-body">
             <p className="muted">{evidence.metadataStatus}</p>
-            {metadata.length > 0 && <>
-              <dl className="detail-grid">
-                {metadata.map(([key, value]) => <div key={key}><dt>{metadataLabel(key)}</dt><dd dir="auto">{String(value)}</dd></div>)}
-              </dl>
-              {metadata.some(([key]) => key.startsWith('gps')) && <p className="form-warning">قد تتضمن البيانات موقعًا دقيقًا. راجعها قبل مشاركة التقرير.</p>}
-            </>}
+            <ImageMetadataGrid metadata={evidence.metadata ?? {}} />
           </div>
         </details>
       )}
