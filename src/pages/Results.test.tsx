@@ -282,6 +282,54 @@ describe('demo workspace', () => {
     expect(html).toContain('نتيجة فحص أمان الكود');
   });
 
+  it.each(['demo', 'single-file', 'case-analysis', 'case-findings'])(
+    'shows a failed code scan only once in the %s view and preserves integrity details',
+    (view) => {
+      const result = demoCase();
+      const message = 'تعذر إكمال الفحص على الخادم حاليًا. حاول لاحقًا.';
+      const hash = 'c'.repeat(64);
+      result.evidence[2] = {
+        ...result.evidence[2],
+        error: message,
+        analyzedAt: '2026-11-23T12:00:00.000Z',
+        analysisStatus: 'تعذر إكمال التحليل؛ راجع رسالة الخطأ وحاول مجددًا.',
+        integrityStatus: 'verified',
+        preAnalysisHash: { sha256: hash, calculatedAt: '2026-11-23T12:00:00.000Z' },
+        postAnalysisHash: { sha256: hash, calculatedAt: '2026-11-23T12:00:01.000Z' },
+      };
+      result.analysisRuns = [{
+        id: 'failed-code-run', evidenceId: 'ev-3', kind: 'code-security', status: 'failed',
+        startedAt: '2026-11-23T12:00:00.000Z', error: message,
+      }];
+      result.codeSecurityScans = [{
+        evidenceId: 'ev-3', filename: result.evidence[2].filename,
+        status: 'failed', scannedAt: '2026-11-23T12:00:01.000Z', error: message,
+      }];
+      let entry = '/case?evidenceId=ev-3';
+      if (view === 'single-file') {
+        result.isDemo = false;
+        result.isSingleFile = true;
+        result.evidence = [result.evidence[2]];
+        entry = '/case';
+      } else if (view.startsWith('case-')) {
+        result.isDemo = false;
+        entry = `/case?section=${view === 'case-analysis' ? 'analysis' : 'findings'}`;
+      }
+
+      const html = renderResults(result, entry);
+
+      expect(html.split(message)).toHaveLength(2);
+      expect(html).toContain('role="alert"');
+      expect(html).not.toContain('data-status="complete"');
+      expect(result.evidence.find((item) => item.id === 'ev-3')?.integrityStatus).toBe('verified');
+      if (view === 'demo' || view === 'single-file') {
+        expect(html).toContain(hash);
+        const sectionHeading = view === 'demo' ? 'نتيجة فحص أمان الكود' : 'فحص أمان الكود</h3>';
+        expect(html.indexOf(sectionHeading)).toBeLessThan(html.indexOf(message));
+      }
+    },
+  );
+
   it('filters the demo report to the selected evidence and its findings', () => {
     const result = demoCase();
     result.evidence[1] = {

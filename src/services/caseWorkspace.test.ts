@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerCase, runEvidenceAnalysis } from './caseWorkspace';
 import { createDemoFiles } from './demo';
 
@@ -15,6 +15,47 @@ function pngWithoutExif(width: number, height: number): Uint8Array {
 }
 
 describe('case workspace', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['http-error', 'both-tools-failed'])(
+    'records %s as failure without losing evidence or hash verification',
+    async (failure) => {
+      const original = await registerCase({
+        caseReference: 'SCAN-FAILURE',
+        files: [
+          new File(['PK\u0003\u0004demo'], 'vulnerable-project-sample.zip', { type: 'application/zip' }),
+          new File(['untouched'], 'other.txt'),
+        ],
+      });
+      const hashBefore = original.evidence[0].preAnalysisHash?.sha256;
+      vi.stubGlobal('fetch', vi.fn(async () => failure === 'http-error'
+        ? new Response(null, { status: 500 })
+        : new Response(JSON.stringify({
+          status: 'ok', fileCount: 1,
+          tools: {
+            semgrep: { status: 'failed', message: 'Scanner unavailable.' },
+            gitleaks: { status: 'timeout', message: 'Scanner timed out.' },
+          },
+          linked_findings: [], secrets_findings: [], disclaimer_ar: 'تنويه.',
+        }), { headers: { 'Content-Type': 'application/json' } })));
+
+      const output = await runEvidenceAnalysis(original, 'ev-1');
+
+      expect(output.error).toBeTruthy();
+      expect(output.caseResult.analysisRuns?.[0].status).toBe('failed');
+      expect(output.caseResult.codeSecurityScans?.[0]).toMatchObject({ status: 'failed' });
+      expect(output.caseResult.codeSecurityScans?.[0].result).toBeUndefined();
+      expect(output.caseResult.evidence[0]).toMatchObject({
+        integrityStatus: 'verified',
+        preAnalysisHash: { sha256: hashBefore },
+        postAnalysisHash: { sha256: hashBefore },
+      });
+      expect(output.caseResult.evidence[0].file).toBe(original.evidence[0].file);
+      expect(output.caseResult.evidence[1]).toBe(original.evidence[1]);
+      expect(output.caseResult.actions?.at(-1)?.kind).toBe('analysis-failed');
+    },
+  );
+
   it('registers a single file without case metadata or case actions', async () => {
     const result = await registerCase({
       caseReference: '',

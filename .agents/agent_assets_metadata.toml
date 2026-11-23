@@ -56,3 +56,17 @@ mtime_ms = 1795206703743
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:20483f46-1a66-4259-96be-99bc3f7783ec/32984ad4-56d5-42d4-8c44-c7cae0184eff/7301ce48-3e85-499d-b060-53291ebdfaea"
 storage_version_token = "1795206716971568"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "5BjYXLBcTEXDY1THl2BG-"
+uri = "file://generated-artifacts/code-security-report.pdf"
+type = "pdf"
+title = "Verified Code Security demo report"
+description = "PDF exported from the real vulnerable-project-sample.zip scan: 7 Semgrep findings, 1 redacted Gitleaks finding, and existing NCA ECC mappings."
+logical_id = "303f8b1a-5417-4359-87cc-544e9c3366ff"
+content_hash = "sha256:a2c832077eeea090b2eab25df41dc250474d94535fb667e4999a34eead1dbe20"
+size = 391655
+mtime_ms = 1795426042150
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:4bef4836-c721-4919-b722-e2f60aff4d86/303f8b1a-5417-4359-87cc-544e9c3366ff/f5b82e4a-2bc6-421b-b50c-195d64298ee4"
+storage_version_token = "1795426155479703"
+content_type = "application/pdf"

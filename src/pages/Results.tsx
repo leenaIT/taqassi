@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import ComplianceReport from '../components/compliance/ComplianceReport';
+import CodeSecurityResult from '../components/compliance/CodeSecurityResult';
 import DemoButton from '../components/DemoButton';
 import EvidenceCard from '../components/EvidenceCard';
 import FindingCard from '../components/FindingCard';
@@ -109,7 +109,8 @@ function EvidenceSection({ caseResult }: { caseResult: CaseResult }) {
       </header>
       {caseResult.evidence.length ? <div className="evidence-list">
         {caseResult.evidence.map((evidence) => (
-          <EvidenceCard key={evidence.id} evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)} />
+          <EvidenceCard key={evidence.id} evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)}
+            showAnalysisStatus={evidence.kind !== 'code'} />
         ))}
       </div> : <p className="empty-state">لم تُسجّل أدلة في هذه القضية.</p>}
       <details className="case-action-details">
@@ -141,7 +142,7 @@ function AnalysisSection({ caseResult, onRun, busyEvidenceId, stage, error }: {
         <div><p className="eyebrow">التحليل حسب الدليل</p><h2 id="case-analysis-title">اختر الفحص يدويًا</h2></div>
       </header>
       <p className="workspace-intro">إضافة الملفات لا تشغّل التحليل. ابدأ كل فحص من الزر المقابل؛ تظهر المؤشرات بعد اكتمال الأداة فقط.</p>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !(caseResult.analysisRuns ?? []).some((run) => run.error === error) && <p className="form-error" role="alert">{error}</p>}
       {busyEvidenceId && stage && <ProcessingProgress stage={stage} />}
       <div className="analysis-evidence-list">
         {caseResult.evidence.map((evidence) => {
@@ -160,8 +161,8 @@ function AnalysisSection({ caseResult, onRun, busyEvidenceId, stage, error }: {
                   {running ? 'جارٍ الفحص…' : lastRun?.status === 'completed' ? 'إعادة التحليل' : 'ابدأ التحليل'}
                 </button>
               </div>
-              {evidence.analysisStatus && <p className="muted">{evidence.analysisStatus}</p>}
-              {lastRun?.status === 'failed' && lastRun.error && <p className="form-error">{lastRun.error}</p>}
+              {evidence.analysisStatus && !evidence.error && <p className="muted">{evidence.analysisStatus}</p>}
+              {lastRun?.status === 'failed' && lastRun.error && <p className="form-error" role="alert">{lastRun.error}</p>}
               {lastRun?.summary && <p>{lastRun.summary}</p>}
             </article>
           );
@@ -185,9 +186,7 @@ function FindingsSection({ caseResult }: { caseResult: CaseResult }) {
       {scans.map((scan) => (
         <section className="case-code-results" key={scan.evidenceId} aria-label={`نتائج فحص ${scan.filename}`}>
           <h3>فحص أمان الكود: <bdi dir="ltr">{scan.filename}</bdi></h3>
-          {scan.result
-            ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-            : <p className={scan.status === 'failed' ? 'form-error' : 'empty-state'}>{scan.error || 'لم تُسجّل نتيجة فحص أمان الكود.'}</p>}
+          <CodeSecurityResult scan={scan} />
         </section>
       ))}
       {!hasResults && <div className="workspace-empty-action">
@@ -308,10 +307,10 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
           <button type="button" className="button button-primary" onClick={onAnalyze}>حلّل هذا الملف</button>
         </section>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && evidence.kind !== 'code' && <p className="form-error" role="alert">{error}</p>}
 
       {hasAttempted && <>
-        {(evidence.error || (evidence.kind !== 'image' && evidence.kind !== 'code' && evidence.analysisStatus)) && (
+        {evidence.kind !== 'code' && (evidence.error || (evidence.kind !== 'image' && evidence.analysisStatus)) && (
           <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>
         )}
         <DemoHashResult evidence={evidence} />
@@ -335,9 +334,7 @@ function DemoEvidenceResult({ caseResult, evidence, busy, stage, error, onAnalyz
         {evidence.kind === 'code' && (
           <section className="demo-result-section" aria-labelledby="demo-code-title">
             <h3 id="demo-code-title">نتيجة فحص أمان الكود</h3>
-            {scan?.result
-              ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-              : <p className={scan?.status === 'failed' ? 'form-error' : 'muted'}>{scan?.error || 'لا تتوفر نتيجة للفحص.'}</p>}
+            <CodeSecurityResult scan={scan} error={error || evidence.error} />
           </section>
         )}
         <button type="button" className="button button-secondary" onClick={onReport}>عرض التقرير</button>
@@ -369,7 +366,8 @@ function SingleFileWorkspace({ caseResult, evidence, busy, stage, error, onAnaly
         </div>
       </header>
       <section className="workspace-panel">
-        <EvidenceCard evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)} />
+        <EvidenceCard evidence={evidence} findingCount={evidenceFindingCount(caseResult, evidence.id)}
+          showAnalysisStatus={evidence.kind !== 'code'} />
         <div className="single-file-analysis panel">
           <div>
             <p className="eyebrow">تشغيل يدوي</p>
@@ -380,8 +378,8 @@ function SingleFileWorkspace({ caseResult, evidence, busy, stage, error, onAnaly
             {busy ? 'جارٍ التحليل…' : attempted ? 'إعادة التحليل' : 'ابدأ التحليل'}
           </button>
           {busy && stage && <ProcessingProgress stage={stage} />}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          {!busy && evidence.analysisStatus && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
+          {error && evidence.kind !== 'code' && <p className="form-error" role="alert">{error}</p>}
+          {!busy && evidence.kind !== 'code' && evidence.analysisStatus && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
         </div>
         {attempted && <>
           {findings.length
@@ -392,9 +390,7 @@ function SingleFileWorkspace({ caseResult, evidence, busy, stage, error, onAnaly
             : evidence.kind !== 'image' && evidence.kind !== 'code' && <section className="demo-result-section"><h3>نتائج هذا الملف</h3><p>لم تُسجّل مؤشرات في هذا التحليل.</p></section>}
           {evidence.kind === 'code' && <section className="case-code-results">
             <h3>فحص أمان الكود</h3>
-            {scan?.result
-              ? <ComplianceReport result={scan.result} zipName={scan.filename} scannedAt={scan.scannedAt} />
-              : <p className={scan?.status === 'failed' ? 'form-error' : 'muted'}>{scan?.error || 'لم تُسجّل نتيجة فحص أمان الكود.'}</p>}
+            <CodeSecurityResult scan={scan} error={error || evidence.error} />
           </section>}
         </>}
         {!attempted && !label && <p className="empty-state">لا يتوفر تحليل آلي لهذا النوع؛ يمكنك مراجعة بيانات الملف وإصدار تقرير توثيقي.</p>}

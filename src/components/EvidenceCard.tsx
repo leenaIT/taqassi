@@ -30,7 +30,11 @@ function HashDetail({ label, snapshot, reference }: { label: string; snapshot?: 
   );
 }
 
-export default function EvidenceCard({ evidence, findingCount }: { evidence: Evidence; findingCount: number }) {
+export default function EvidenceCard({ evidence, findingCount, showAnalysisStatus = true }: {
+  evidence: Evidence;
+  findingCount: number;
+  showAnalysisStatus?: boolean;
+}) {
   const integrity = integrityLabels[evidence.integrityStatus];
   return (
     <article className="panel evidence-card">
@@ -45,7 +49,7 @@ export default function EvidenceCard({ evidence, findingCount }: { evidence: Evi
         <span className="status-dot" aria-hidden="true" />
         <div><strong>{integrity.title}</strong><p>{integrity.description}</p></div>
       </div>
-      {(evidence.error || evidence.analysisStatus) && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
+      {showAnalysisStatus && (evidence.error || evidence.analysisStatus) && <p className={evidence.error ? 'form-error' : 'muted'}>{evidence.error ?? evidence.analysisStatus}</p>}
       {evidence.extensionMatch === false && <p className="form-warning">امتداد الملف لا يطابق توقيعه.</p>}
 
       <details className="disclosure">

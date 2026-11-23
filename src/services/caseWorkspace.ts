@@ -145,6 +145,9 @@ async function analyzeEvidenceContent(evidence: Evidence): Promise<EvidenceAnaly
   if (kind === 'code') {
     const codeScan = await uploadZipForScan(file);
     const tools = Object.values(codeScan.tools);
+    if (!tools.some((tool) => tool.status === 'ok')) {
+      throw new Error('تعذر إكمال فحص أمان الكود بواسطة Semgrep وGitleaks. حاول مجددًا.');
+    }
     const status = tools.every((tool) => tool.status === 'ok') ? 'اكتمل' : 'اكتمل جزئيًا';
     return {
       findings: [],
